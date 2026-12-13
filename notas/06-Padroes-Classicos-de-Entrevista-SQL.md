@@ -59,3 +59,23 @@ WHERE d.event_type IN ('invoice.paid', 'order.created')
 GROUP BY e.customer_id
 HAVING COUNT(DISTINCT d.event_type) = 2;
 ```
+
+## Mapa dos Padrões de Entrevista
+
+```mermaid
+flowchart TD
+    P["Problema Clássico SQL"] --> A["Sem match? -> Anti-Join (LEFT JOIN + IS NULL / NOT EXISTS)"]
+    P --> B["Maior por categoria? -> MAX + JOIN ou Correlated NOT EXISTS"]
+    P --> C["Top-N global? -> ORDER BY ... tie-breaker LIMIT N"]
+    P --> D["Todos os itens de uma lista? -> GROUP BY + HAVING COUNT(DISTINCT)"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **Top-1 por grupo com empate:** fazer `INNER JOIN` em `MAX(delivered_at)` retorna **todas** as linhas empatadas no mesmo timestamp máximo; se quiser exatamente 1 linha por grupo, desempate por `MAX(delivery_id)` ou `NOT EXISTS` com critério composto `(delivered_at, delivery_id)`.
+2. **Anti-Join com tabela filtrada no `WHERE`:** em `LEFT JOIN deliveries d ... WHERE d.delivery_id IS NULL`, qualquer filtro adicional de `d` (ex.: `d.http_status >= 500`) deve estar no `ON`, jamais no `WHERE`.
+3. **Divisão relacional sem `DISTINCT`:** `HAVING COUNT(d.event_type) = 2` falha se um cliente disparar `'invoice.paid'` duas vezes e nunca disparar `'order.created'`. Exige `COUNT(DISTINCT d.event_type) = 2`.
+
+## Conexões Obsidian
+- Anterior: [[05-Subqueries-CTEs-e-EXISTS]]
+- Mapa Global: [[00-MAPA-HackerRank-SQL-Basic]]
+- Relacionados: [[Entrevista-Ingles-e-Projetos]], [[CHEATSHEET-SQL-Basic]]
