@@ -54,3 +54,27 @@ WHERE target_url LIKE 'https://%/webhooks/%'
 
 ### Desempate Determinístico no `ORDER BY`
 Sempre que uma query usa `LIMIT`, a ordenação precisa de um critério de desempate único (como `delivery_id ASC`). Sem ele, dois registros com o mesmo `latency_ms` podem trocar de posição entre execuções ou após mudanças físicas de armazenamento.
+
+## Diagrama de Execução Lógica
+
+```mermaid
+flowchart LR
+    FROM["1. FROM / JOIN"] --> WHERE["2. WHERE (linhas)"]
+    WHERE --> GROUP["3. GROUP BY"]
+    GROUP --> HAVING["4. HAVING (grupos)"]
+    HAVING --> SELECT["5. SELECT (aliases)"]
+    SELECT --> DISTINCT["6. DISTINCT"]
+    DISTINCT --> ORDER["7. ORDER BY"]
+    ORDER --> LIMIT["8. LIMIT / OFFSET"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **`AND` antes de `OR` sem parênteses:** `WHERE a = 1 AND b = 2 OR c = 3` equivale a `(a = 1 AND b = 2) OR c = 3`, vazando registros com `c = 3` mesmo quando `a != 1`.
+2. **`BETWEEN` invertido (`BETWEEN 300 AND 100`):** não gera erro, mas retorna **zero linhas** porque equivale a `col >= 300 AND col <= 100`.
+3. **Strings no `LIKE` com `_`:** `_` casa qualquer único caractere; se o texto literal tiver `_` (ex.: `user_1`), escape com `ESCAPE '\'` (`LIKE 'user\_%' ESCAPE '\'`).
+4. **`ORDER BY` + `OFFSET` em páginas grandes:** `OFFSET 50000` força o banco a ler e descartar 50.000 linhas antes de retornar a página; prefira *keyset pagination* com `(created_at, id) < (?, ?)`.
+
+## Conexões Obsidian
+- Anterior: [[00-MAPA-HackerRank-SQL-Basic]]
+- Próximo: [[02-JOINs-Relacionamentos-e-Filtros-ON-vs-WHERE]]
+- Relacionados: [[03-Agregacoes-Logica-Ternaria-e-NULLs]], [[CHEATSHEET-SQL-Basic]]
