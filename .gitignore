@@ -1,0 +1,7 @@
+.codegraph/
+__pycache__/
+.pytest_cache/
+*.pyc
+lab/*.db
+*.html.bak
+inbox-cursos/
