@@ -159,6 +159,32 @@
     .trap-list li { margin-bottom: 6px; }
     .trap-list strong { color: var(--ink); }
     .progress-slot, .links-slot { margin-bottom: 14px; }
+    .progress-bar-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 16px;
+    }
+    .progress-track {
+      flex: 1 1 220px;
+      height: 10px;
+      background: #0d1117;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--acc), var(--ok));
+      transition: width 0.2s ease;
+    }
+    .quick-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   </style>
 </head>
 <body>
@@ -172,9 +198,9 @@
           Explore os 6 módulos no grafo, execute queries reais no SQLite WebAssembly e valide os 12 desafios.
         </p>
       </div>
-      <div class="cred-badge" title="Credencial oficial verificável">
-        <span>CERTIFIED · ID: FD42FBE736E7</span>
-      </div>
+      <a class="cred-badge" href="https://www.hackerrank.com/certificates/fd42fbe736e7" target="_blank" rel="noopener" title="Verificar credencial oficial no HackerRank">
+        <span>CERTIFIED · ID: FD42FBE736E7 ↗</span>
+      </a>
     </div>
 
     <div class="tabs" role="tablist">
@@ -310,6 +336,43 @@
     ];
 
     let activeModuleId = "M01";
+    const STORAGE_KEY_DONE = "hr_sql_basic_done_modules_v1";
+
+    function loadDoneModules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DONE);
+        return new Set(raw ? JSON.parse(raw) : []);
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveDoneModules(set) {
+      try {
+        localStorage.setItem(STORAGE_KEY_DONE, JSON.stringify([...set]));
+      } catch {}
+    }
+
+    let doneModules = loadDoneModules();
+
+    function renderProgressBar() {
+      const total = MODULES.length;
+      const done = doneModules.size;
+      const pct = Math.round((done / total) * 100);
+      document.getElementById("progress-slot").innerHTML = `
+        <div class="progress-bar-wrap">
+          <span class="pill ok">Progresso: ${done}/${total} módulos (${pct}%)</span>
+          <div class="progress-track" aria-label="Progresso de estudo">
+            <div class="progress-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="quick-links">
+            <a class="btn-sm" href="notas/CHEATSHEET-SQL-Basic.md" target="_blank" rel="noopener">Cheatsheet ↗</a>
+            <a class="btn-sm" href="lab/BENCHMARK-RESULTS.md" target="_blank" rel="noopener">Benchmark 60k ↗</a>
+            <a class="btn-sm" href="notas/00-MAPA-HackerRank-SQL-Basic.md" target="_blank" rel="noopener">MOC Obsidian ↗</a>
+          </div>
+        </div>
+      `;
+    }
 
     function switchTab(tabName) {
       document.querySelectorAll(".tab").forEach((btn) => {
@@ -347,11 +410,13 @@
       }).join("");
 
       const nodeMarkup = MODULES.map((m) => {
-        const cls = ["node", m.id === activeModuleId ? "active" : ""].filter(Boolean).join(" ");
+        const isDone = doneModules.has(m.id);
+        const cls = ["node", m.id === activeModuleId ? "active" : "", isDone ? "done" : ""].filter(Boolean).join(" ");
+        const badgeTxt = isDone ? "✓ " : "";
         return `
           <g class="${cls}" data-id="${m.id}" tabindex="0" role="button" aria-label="${escapeHtml(m.title)}">
             <rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"></rect>
-            <text x="${m.x + 14}" y="${m.y + 27}">${escapeHtml(m.title)}</text>
+            <text x="${m.x + 14}" y="${m.y + 27}">${badgeTxt}${escapeHtml(m.title)}</text>
             <text class="sub" x="${m.x + 14}" y="${m.y + 47}">${escapeHtml(m.subtitle)}</text>
           </g>
         `;
@@ -371,15 +436,24 @@
 
     function renderModuleDetail() {
       const m = MODULES.find((item) => item.id === activeModuleId) || MODULES[0];
+      const isDone = doneModules.has(m.id);
       const linksHtml = m.links.length
         ? m.links.map((id) => `<button class="btn-sm" data-jump="${id}">${id}</button>`).join(" ")
         : '<span class="pill ok">Módulo final da trilha</span>';
 
       document.getElementById("module-detail").innerHTML = `
-        <div class="eyebrow">${m.id} · Módulo Autoral</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+          <div class="eyebrow" style="margin:0;">${m.id} · Módulo Autoral</div>
+          <button class="btn-sm ${isDone ? "ok" : "primary"}" id="toggle-done-btn">
+            ${isDone ? "✓ Concluído (Desmarcar)" : "Marcar como concluído"}
+          </button>
+        </div>
         <h3>${escapeHtml(m.title)}</h3>
         <p>${escapeHtml(m.summary)}</p>
-        <div class="links-slot" id="module-links-slot"></div>
+        <div class="links-slot quick-links" id="module-links-slot">
+          <a class="btn-sm" href="${escapeHtml(m.notePath)}" target="_blank" rel="noopener">Abrir Nota Markdown ↗</a>
+          <a class="btn-sm" href="https://www.hackerrank.com/certificates/fd42fbe736e7" target="_blank" rel="noopener">Certificado HackerRank ↗</a>
+        </div>
         <strong>Sintaxe-chave</strong>
         <pre class="sql-box">${escapeHtml(m.syntax)}</pre>
         <strong>Pegadinhas clássicas de prova</strong>
@@ -391,6 +465,15 @@
         </div>
       `;
 
+      document.getElementById("toggle-done-btn").addEventListener("click", () => {
+        if (doneModules.has(m.id)) doneModules.delete(m.id);
+        else doneModules.add(m.id);
+        saveDoneModules(doneModules);
+        renderProgressBar();
+        renderGraph();
+        renderModuleDetail();
+      });
+
       document.querySelectorAll("[data-jump]").forEach((btn) => {
         btn.addEventListener("click", () => selectModule(btn.dataset.jump));
       });
@@ -398,6 +481,7 @@
 
     function selectModule(id) {
       activeModuleId = id;
+      renderProgressBar();
       renderGraph();
       renderModuleDetail();
     }
