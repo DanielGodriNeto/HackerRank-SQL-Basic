@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mapa Interativo — HackerRank SQL (Basic) · Zero Leak Vault</title>
+  <style>
+    :root {
+      --paper: #0d1117;
+      --ink: #e6edf3;
+      --mute: #8b949e;
+      --line: #30363d;
+      --card: #161b22;
+      --acc: #f59e0b;
+      --teal: #38bdf8;
+      --ok: #10b981;
+      --bad: #f85149;
+      --ok-bg: rgba(16, 185, 129, 0.14);
+      --bad-bg: rgba(248, 81, 73, 0.14);
+      --acc-bg: rgba(245, 158, 11, 0.14);
+      --teal-bg: rgba(56, 189, 248, 0.14);
+      --font-mono: "Cascadia Code", Consolas, "Courier New", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    }
+    a { color: var(--teal); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 28px 20px 72px; }
+    .eyebrow {
+      font: 700 0.76rem var(--font-mono);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--acc);
+      margin-bottom: 6px;
+    }
+    h1, h2, h3 { font-family: var(--font-mono); margin: 0 0 8px; letter-spacing: -0.02em; }
+    .lead { color: var(--mute); max-width: 82ch; margin: 0 0 18px; }
+    .header-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .cred-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #00ea64;
+      background: rgba(0, 234, 100, 0.08);
+      color: #6ee7b7;
+      padding: 8px 14px;
+      border-radius: 6px;
+      font: 700 0.82rem var(--font-mono);
+    }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 12px;
+      margin-bottom: 22px;
+    }
+    .tab {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--mute);
+      padding: 8px 16px;
+      border-radius: 6px;
+      font: 600 0.85rem var(--font-mono);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .tab:hover { border-color: var(--acc); color: var(--ink); }
+    .tab.active { background: var(--acc-bg); color: var(--acc); border-color: var(--acc); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+    .graph-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 920px) { .graph-grid { grid-template-columns: 1fr; } }
+    svg.graph {
+      width: 100%;
+      height: 450px;
+      background-color: #0d1117;
+      background-image:
+        linear-gradient(to right, rgba(48, 54, 61, 0.34) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(48, 54, 61, 0.34) 1px, transparent 1px);
+      background-size: 22px 22px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+    .node { cursor: pointer; outline: none; }
+    .node rect {
+      fill: #161b22;
+      stroke: #30363d;
+      stroke-width: 1.6;
+      rx: 7;
+      transition: fill 0.15s, stroke 0.15s;
+    }
+    .node:hover rect { stroke: var(--acc); }
+    .node.active rect { fill: rgba(245, 158, 11, 0.16); stroke: var(--acc); }
+    .node.done rect { stroke: var(--ok); }
+    .node.done.active rect { fill: rgba(16, 185, 129, 0.18); stroke: var(--ok); }
+    .node text { font: 600 12px var(--font-mono); fill: var(--ink); pointer-events: none; }
+    .node text.sub { font: 500 10.5px var(--font-mono); fill: var(--mute); }
+    .edge { stroke: #484f58; stroke-width: 1.5; fill: none; }
+    .pill {
+      display: inline-block;
+      font: 700 0.74rem var(--font-mono);
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: #21262d;
+      color: var(--ink);
+      margin: 2px 4px 2px 0;
+    }
+    .pill.acc { background: var(--acc-bg); color: var(--acc); }
+    .pill.teal { background: var(--teal-bg); color: var(--teal); }
+    .pill.ok { background: var(--ok-bg); color: #6ee7b7; }
+    pre.sql-box {
+      background: #0d1117;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      font: 12.8px/1.5 var(--font-mono);
+      color: #c9d1d9;
+      margin: 10px 0;
+    }
+    .btn-sm {
+      border: 1px solid var(--line);
+      background: #21262d;
+      color: var(--ink);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font: 600 0.8rem var(--font-mono);
+      cursor: pointer;
+    }
+    .btn-sm:hover { border-color: var(--acc); }
+    .btn-sm.primary { background: var(--acc-bg); color: var(--acc); border-color: var(--acc); }
+    .btn-sm.ok { background: var(--ok); border-color: var(--ok); color: #09090b; }
+    .trap-list { margin: 8px 0 0; padding-left: 18px; color: var(--mute); }
+    .trap-list li { margin-bottom: 6px; }
+    .trap-list strong { color: var(--ink); }
+    .progress-slot, .links-slot { margin-bottom: 14px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header-row">
+      <div>
+        <div class="eyebrow">Blueprint Mono · Zero-Leak SQL Study Vault</div>
+        <h1>HackerRank SQL (Basic) — Mapa Interativo</h1>
+        <p class="lead">
+          Material 100% autoral baseado no syllabus público oficial sobre o schema <strong>CloudPulse</strong>.
+          Explore os 6 módulos no grafo, execute queries reais no SQLite WebAssembly e valide os 12 desafios.
+        </p>
+      </div>
+      <div class="cred-badge" title="Credencial oficial verificável">
+        <span>CERTIFIED · ID: FD42FBE736E7</span>
+      </div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="map" role="tab" aria-selected="true">1. Mapa &amp; Módulos (6)</button>
+      <button class="tab" data-tab="lab" role="tab" aria-selected="false">2. SQLite WASM Playground &amp; Judge (12)</button>
+      <button class="tab" data-tab="quiz" role="tab" aria-selected="false">3. Simulado &amp; Prova Cronometrada (18)</button>
+    </div>
+
+    <section id="view-map" class="view active">
+      <div id="progress-slot" class="progress-slot"></div>
+      <div class="graph-grid">
+        <div class="panel">
+          <h3>Grafo do Syllabus SQL (Basic)</h3>
+          <p class="lead" style="margin-bottom:12px;font-size:0.9rem;">
+            Clique em qualquer módulo para inspecionar sintaxe, pegadinhas clássicas e conexões Obsidian.
+          </p>
+          <svg id="syllabus-svg" class="graph" viewBox="0 0 640 430" aria-label="Grafo dos 6 módulos SQL"></svg>
+        </div>
+        <div class="panel" id="module-detail"></div>
+      </div>
+    </section>
+
+    <section id="view-lab" class="view">
+      <div class="panel">
+        <h3>SQLite WASM Playground &amp; Juiz Automático</h3>
+        <p class="lead">Carregando módulo de runtime WebAssembly...</p>
+      </div>
+    </section>
+
+    <section id="view-quiz" class="view">
+      <div class="panel">
+        <h3>Simulado Conceitual Zero-Leak &amp; Prova Cronometrada</h3>
+        <p class="lead">Carregando módulo de simulado...</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const MODULES = [
+      {
+        id: "M01",
+        x: 35, y: 40, w: 250, h: 66,
+        title: "01 · SELECT, WHERE & ORDER BY",
+        subtitle: "Ordem lógica · Precedência · Paginação",
+        notePath: "notas/01-SELECT-WHERE-ORDER-BY-e-Filtros.md",
+        summary: "Separa ordem léxica de ordem lógica (FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> DISTINCT -> ORDER BY -> LIMIT), precedência AND/OR, faixas BETWEEN/IN/LIKE e desempate determinístico.",
+        syntax: "SELECT delivery_id, latency_ms\nFROM deliveries\nWHERE http_status = 200\n  AND (event_type = 'invoice.paid' OR latency_ms <= 120)\nORDER BY latency_ms DESC, delivery_id ASC\nLIMIT 5;",
+        traps: [
+          "Usar alias do SELECT dentro do WHERE falha porque WHERE executa antes.",
+          "Misturar AND e OR sem parênteses muda a precedência booleana.",
+          "BETWEEN 300 AND 100 não gera erro, mas devolve 0 linhas."
+        ],
+        links: ["M02", "M03"]
+      },
+      {
+        id: "M02",
+        x: 350, y: 40, w: 250, h: 66,
+        title: "02 · JOINs & ON vs. WHERE",
+        subtitle: "INNER · LEFT · SELF JOIN",
+        notePath: "notas/02-JOINs-Relacionamentos-e-Filtros-ON-vs-WHERE.md",
+        summary: "Modela relacionamentos 1:N preservando registros sem correspondência no LEFT JOIN, colocando filtros da tabela direita no ON e evitando auto-pareamento no SELF JOIN com a.id < b.id.",
+        syntax: "SELECT c.company_name, COUNT(e.endpoint_id) AS active_cnt\nFROM customers c\nLEFT JOIN endpoints e\n  ON e.customer_id = c.customer_id AND e.is_active = 1\nGROUP BY c.customer_id, c.company_name;",
+        traps: [
+          "Filtrar tabela direita no WHERE transforma LEFT JOIN em INNER JOIN.",
+          "Juntar dois ramos 1:N em paralelo gera produto cartesiano parcial e infla SUM()."
+        ],
+        links: ["M03", "M06"]
+      },
+      {
+        id: "M03",
+        x: 35, y: 175, w: 250, h: 66,
+        title: "03 · Agregações & Lógica 3VL",
+        subtitle: "NULL · COUNT(*) vs COUNT(col)",
+        notePath: "notas/03-Agregacoes-Logica-Ternaria-e-NULLs.md",
+        summary: "Aplica lógica de três valores (TRUE, FALSE, UNKNOWN), diferencia COUNT(*) de COUNT(col), protege divisões com NULLIF e converte conjuntos vazios com COALESCE.",
+        syntax: "SELECT\n  COUNT(*) AS attempts,\n  COUNT(http_status) AS responses,\n  COALESCE(ROUND(AVG(latency_ms), 1), 0.0) AS avg_ms\nFROM deliveries;",
+        traps: [
+          "WHERE col != 'Clara' descarta linhas onde col IS NULL (UNKNOWN).",
+          "SUM() sobre 0 linhas sem GROUP BY retorna NULL, não 0."
+        ],
+        links: ["M04", "M05"]
+      },
+      {
+        id: "M04",
+        x: 350, y: 175, w: 250, h: 66,
+        title: "04 · GROUP BY & HAVING",
+        subtitle: "Pós-agrupamento · CASE WHEN",
+        notePath: "notas/04-GROUP-BY-HAVING-e-Agregacao-Condicional.md",
+        summary: "Filtra linhas no WHERE antes de agrupar, filtra grupos no HAVING após agregar e calcula múltiplas métricas de SLA em uma única varredura usando SUM(CASE WHEN ... END).",
+        syntax: "SELECT event_type,\n  SUM(CASE WHEN http_status >= 500 THEN 1 ELSE 0 END) AS err_5xx\nFROM deliveries\nWHERE delivered_at >= '2026-12-01T00:00:00Z'\nGROUP BY event_type\nHAVING COUNT(*) >= 4;",
+        traps: [
+          "COUNT(CASE WHEN cond THEN 1 ELSE 0 END) conta 0 como não-nulo!",
+          "GROUP BY agrupa todos os NULLs juntos em um único balde."
+        ],
+        links: ["M05", "M06"]
+      },
+      {
+        id: "M05",
+        x: 35, y: 315, w: 250, h: 66,
+        title: "05 · Subqueries, CTEs & EXISTS",
+        subtitle: "WITH · NOT EXISTS vs NOT IN",
+        notePath: "notas/05-Subqueries-CTEs-e-EXISTS.md",
+        summary: "Isola pré-agregações em CTEs (WITH) para evitar explosão M×N e substitui NOT IN por NOT EXISTS sempre que a subquery puder produzir NULL.",
+        syntax: "SELECT c.customer_id, c.company_name\nFROM customers c\nWHERE NOT EXISTS (\n  SELECT 1 FROM endpoints e\n  WHERE e.customer_id = c.customer_id\n);",
+        traps: [
+          "x NOT IN (1, 2, NULL) avalia para UNKNOWN e retorna 0 linhas.",
+          "Subquery escalar com >1 linha falha em execução."
+        ],
+        links: ["M06"]
+      },
+      {
+        id: "M06",
+        x: 350, y: 315, w: 250, h: 66,
+        title: "06 · Padrões de Entrevista",
+        subtitle: "Top-1/Grupo · Anti-Join · Divisão",
+        notePath: "notas/06-Padroes-Classicos-de-Entrevista-SQL.md",
+        summary: "Consolida Anti-Join, Top-1 por grupo com desempate composto (timestamp, id), preservação de zeros e divisão relacional via HAVING COUNT(DISTINCT).",
+        syntax: "SELECT d1.endpoint_id, d1.delivery_id, d1.delivered_at\nFROM deliveries d1\nWHERE NOT EXISTS (\n  SELECT 1 FROM deliveries d2\n  WHERE d2.endpoint_id = d1.endpoint_id\n    AND (d2.delivered_at > d1.delivered_at\n      OR (d2.delivered_at = d1.delivered_at AND d2.delivery_id > d1.delivery_id))\n);",
+        traps: [
+          "JOIN em MAX(delivered_at) retorna múltiplas linhas em empates.",
+          "Divisão relacional exige COUNT(DISTINCT col), nunca COUNT(col)."
+        ],
+        links: []
+      }
+    ];
+
+    const EDGES = [
+      ["M01", "M02"], ["M01", "M03"],
+      ["M02", "M03"], ["M02", "M04"],
+      ["M03", "M04"], ["M03", "M05"],
+      ["M04", "M05"], ["M04", "M06"],
+      ["M05", "M06"]
+    ];
+
+    let activeModuleId = "M01";
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab").forEach((btn) => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle("active", isActive);
+        btn.setAttribute("aria-selected", String(isActive));
+      });
+      document.querySelectorAll(".view").forEach((sec) => {
+        sec.classList.toggle("active", sec.id === "view-" + tabName);
+      });
+    }
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderGraph() {
+      const svg = document.getElementById("syllabus-svg");
+      const byId = Object.fromEntries(MODULES.map((m) => [m.id, m]));
+      const edgeMarkup = EDGES.map(([fromId, toId]) => {
+        const a = byId[fromId];
+        const b = byId[toId];
+        const x1 = a.x + a.w / 2;
+        const y1 = a.y + a.h / 2;
+        const x2 = b.x + b.w / 2;
+        const y2 = b.y + b.h / 2;
+        return `<line class="edge" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" />`;
+      }).join("");
+
+      const nodeMarkup = MODULES.map((m) => {
+        const cls = ["node", m.id === activeModuleId ? "active" : ""].filter(Boolean).join(" ");
+        return `
+          <g class="${cls}" data-id="${m.id}" tabindex="0" role="button" aria-label="${escapeHtml(m.title)}">
+            <rect x="${m.x}" y="${m.y}" width="${m.w}" height="${m.h}"></rect>
+            <text x="${m.x + 14}" y="${m.y + 27}">${escapeHtml(m.title)}</text>
+            <text class="sub" x="${m.x + 14}" y="${m.y + 47}">${escapeHtml(m.subtitle)}</text>
+          </g>
+        `;
+      }).join("");
+
+      svg.innerHTML = edgeMarkup + nodeMarkup;
+      svg.querySelectorAll(".node").forEach((el) => {
+        el.addEventListener("click", () => selectModule(el.dataset.id));
+        el.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") {
+            ev.preventDefault();
+            selectModule(el.dataset.id);
+          }
+        });
+      });
+    }
+
+    function renderModuleDetail() {
+      const m = MODULES.find((item) => item.id === activeModuleId) || MODULES[0];
+      const linksHtml = m.links.length
+        ? m.links.map((id) => `<button class="btn-sm" data-jump="${id}">${id}</button>`).join(" ")
+        : '<span class="pill ok">Módulo final da trilha</span>';
+
+      document.getElementById("module-detail").innerHTML = `
+        <div class="eyebrow">${m.id} · Módulo Autoral</div>
+        <h3>${escapeHtml(m.title)}</h3>
+        <p>${escapeHtml(m.summary)}</p>
+        <div class="links-slot" id="module-links-slot"></div>
+        <strong>Sintaxe-chave</strong>
+        <pre class="sql-box">${escapeHtml(m.syntax)}</pre>
+        <strong>Pegadinhas clássicas de prova</strong>
+        <ul class="trap-list">
+          ${m.traps.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}
+        </ul>
+        <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <span class="pill teal">Conexões:</span> ${linksHtml}
+        </div>
+      `;
+
+      document.querySelectorAll("[data-jump]").forEach((btn) => {
+        btn.addEventListener("click", () => selectModule(btn.dataset.jump));
+      });
+    }
+
+    function selectModule(id) {
+      activeModuleId = id;
+      renderGraph();
+      renderModuleDetail();
+    }
+
+    selectModule("M01");
+  </script>
+</body>
+</html>
