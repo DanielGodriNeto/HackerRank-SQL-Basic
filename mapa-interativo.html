@@ -251,6 +251,43 @@
     table.sql-res tr:hover td { background: rgba(255, 255, 255, 0.02); }
     .null-cell { color: var(--mute); font-style: italic; }
     .schema-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .quiz-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    select.bp-select {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #0d1117;
+      color: var(--ink);
+      font: 500 0.84rem var(--font-mono);
+    }
+    .q-card { border-bottom: 1px solid var(--line); padding: 14px 0; }
+    .q-card:last-child { border-bottom: none; }
+    .opt {
+      display: block;
+      width: 100%;
+      text-align: left;
+      margin: 6px 0;
+      padding: 9px 12px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #0d1117;
+      color: var(--ink);
+      cursor: pointer;
+      font: inherit;
+    }
+    .opt:hover { border-color: var(--acc); }
+    .opt.correct { background: var(--ok-bg); border-color: var(--ok); color: #6ee7b7; font-weight: 600; }
+    .opt.wrong { background: var(--bad-bg); border-color: var(--bad); color: #fca5a5; }
+    .rationale { margin-top: 8px; font-size: 0.88rem; color: var(--mute); display: none; }
+    .rationale.show { display: block; }
+    .timer-pill { font: 700 0.85rem var(--font-mono); padding: 5px 11px; border-radius: 6px; border: 1px solid var(--acc); color: var(--acc); background: var(--acc-bg); }
   </style>
 </head>
 <body>
@@ -334,8 +371,32 @@
 
     <section id="view-quiz" class="view">
       <div class="panel">
-        <h3>Simulado Conceitual Zero-Leak &amp; Prova Cronometrada</h3>
-        <p class="lead">Carregando módulo de simulado...</p>
+        <div class="quiz-controls">
+          <div>
+            <div class="eyebrow">100% Autoral · Zero Leak</div>
+            <h3>Simulado Conceitual (18 Questões) &amp; Prova Cronometrada</h3>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="pill ok" id="quiz-score-pill">Acertos: 0/18</span>
+            <span class="timer-pill" id="exam-timer-pill" style="display:none;">12:00</span>
+            <button class="btn-sm primary" id="start-exam-btn">Iniciar Prova (12 min)</button>
+            <button class="btn-sm" id="wrong-only-btn">Só o que errei (0)</button>
+            <button class="btn-sm" id="reset-quiz-btn">Limpar Respostas</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px;">
+          <label for="quiz-module-filter" style="font:600 0.8rem var(--font-mono);color:var(--mute);">Filtrar módulo:</label>
+          <select id="quiz-module-filter" class="bp-select">
+            <option value="all">Todos os módulos (18)</option>
+            <option value="1">M01 · SELECT, WHERE &amp; ORDER BY (3)</option>
+            <option value="2">M02 · JOINs &amp; ON vs. WHERE (3)</option>
+            <option value="3">M03 · Agregações &amp; Lógica 3VL (3)</option>
+            <option value="4">M04 · GROUP BY &amp; HAVING (3)</option>
+            <option value="5">M05 · Subqueries, CTEs &amp; EXISTS (3)</option>
+            <option value="6">M06 · Padrões de Entrevista (3)</option>
+          </select>
+        </div>
+        <div id="quiz-list"></div>
       </div>
     </section>
   </div>
@@ -1017,6 +1078,357 @@ INSERT INTO invoices (invoice_id, customer_id, billing_month, amount_cents, paid
 
     selectChallenge("C01");
     renderSchemaChips();
+
+    const QUIZ_QUESTIONS = [
+      {
+        id: "Q01", module: 1,
+        q: "Em SQL padrão, por que `SELECT latency_ms * 2 AS double_ms FROM deliveries WHERE double_ms > 200` falha?",
+        opts: [
+          "Aliases não podem conter underline",
+          "WHERE executa logicamente antes do SELECT",
+          "Expressões aritméticas não funcionam no WHERE",
+          "ORDER BY é obrigatório ao usar aliases"
+        ],
+        ans: 1,
+        why: "Na ordem lógica de execução (FROM -> WHERE -> GROUP BY -> HAVING -> SELECT -> ORDER BY), o WHERE avalia linhas antes de o SELECT criar o alias."
+      },
+      {
+        id: "Q02", module: 1,
+        q: "Qual é o comportamento de `WHERE latency_ms BETWEEN 300 AND 100` em SQL?",
+        opts: [
+          "Lança erro de sintaxe",
+          "Inverte automaticamente para 100..300",
+          "Retorna 0 linhas porque exige >= 300 AND <= 100",
+          "Retorna apenas valores NULL"
+        ],
+        ans: 2,
+        why: "`a BETWEEN b AND c` equivale estritamente a `a >= b AND a <= c`. Se b > c, nenhum número satisfaz ambas as condições."
+      },
+      {
+        id: "Q03", module: 1,
+        q: "Por que `ORDER BY latency_ms DESC LIMIT 5` pode variar entre execuções quando há valores iguais de latency_ms?",
+        opts: [
+          "LIMIT muda o plano para aleatório",
+          "Sem um tie-breaker único (ex.: delivery_id ASC), a ordem entre empates não é determinística",
+          "DESC ignora índices primários",
+          "SQLite ordena strings antes de inteiros"
+        ],
+        ans: 1,
+        why: "Empates sem segundo critério único deixam a ordem relativa indefinida pelo motor."
+      },
+      {
+        id: "Q04", module: 2,
+        q: "Em `SELECT c.company_name, d.delivery_id FROM customers c LEFT JOIN endpoints e ON e.customer_id = c.customer_id LEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id WHERE d.http_status = 200`, o que acontece com clientes sem entregas?",
+        opts: [
+          "São preservados com delivery_id = NULL",
+          "São eliminados porque NULL = 200 avalia para UNKNOWN no WHERE",
+          "Geram erro de FK",
+          "Aparecem duplicados"
+        ],
+        ans: 1,
+        why: "Filtrar coluna da tabela direita no WHERE descarta linhas geradas com NULL pelo LEFT JOIN, convertendo-o efetivamente em INNER JOIN."
+      },
+      {
+        id: "Q05", module: 2,
+        q: "Em um SELF JOIN para listar pares únicos de clientes na mesma região, qual condição evita auto-pares e pares espelhados?",
+        opts: [
+          "a.customer_id != b.customer_id",
+          "a.customer_id = b.customer_id",
+          "a.customer_id < b.customer_id",
+          "DISTINCT no SELECT apenas"
+        ],
+        ans: 2,
+        why: "`a.customer_id != b.customer_id` remove (A,A), mas mantém (A,B) e (B,A). Apenas `<` (ou `>`) garante combinação única."
+      },
+      {
+        id: "Q06", module: 2,
+        q: "Qual é o risco de fazer `JOIN` direto de `customers` com `endpoints` (1:N) e `invoices` (1:M) na mesma query para somar `invoices.amount_cents`?",
+        opts: [
+          "SUM() retorna NULL automaticamente",
+          "Produto cartesiano parcial entre endpoints e invoices multiplica os valores somados",
+          "SQLite bloqueia dois LEFT JOINs seguidos",
+          "A chave primária fica duplicada na tabela física"
+        ],
+        ans: 1,
+        why: "Cada fatura é replicada N vezes pelo número de endpoints do cliente. O correto é pré-agregar cada lado em CTEs separadas."
+      },
+      {
+        id: "Q07", module: 3,
+        q: "Se `account_manager` pode ser NULL, o que `WHERE account_manager != 'Clara'` retorna para uma linha com `account_manager IS NULL`?",
+        opts: [
+          "Inclui a linha porque NULL é diferente de 'Clara'",
+          "Exclui a linha porque `NULL != 'Clara'` resulta em UNKNOWN",
+          "Lança NullPointerException",
+          "Substitui NULL por string vazia"
+        ],
+        ans: 1,
+        why: "Na lógica ternária (3VL), qualquer comparação `!=` com NULL produz UNKNOWN, que o WHERE descarta."
+      },
+      {
+        id: "Q08", module: 3,
+        q: "Qual função retorna `0` (e não `NULL`) quando `WHERE` filtra todas as linhas de uma tabela sem `GROUP BY`?",
+        opts: [
+          "SUM(amount_cents)",
+          "AVG(latency_ms)",
+          "COUNT(*)",
+          "MAX(delivered_at)"
+        ],
+        ans: 2,
+        why: "SUM, AVG, MIN e MAX retornam NULL sobre 0 linhas; COUNT(*) e COUNT(col) retornam 0."
+      },
+      {
+        id: "Q09", module: 3,
+        q: "Para evitar divisão por zero em `SUM(errors) / COUNT(*)`, qual padrão SQL ANSI é recomendado?",
+        opts: [
+          "COALESCE(COUNT(*), 1)",
+          "NULLIF(COUNT(*), 0)",
+          "ISNULL(COUNT(*), 0)",
+          "ABS(COUNT(*))"
+        ],
+        ans: 1,
+        why: "`NULLIF(expr, 0)` retorna NULL quando o divisor é 0, fazendo a divisão resultar em NULL (que pode receber COALESCE(..., 0)) em vez de erro."
+      },
+      {
+        id: "Q10", module: 4,
+        q: "Qual é a principal diferença entre `WHERE` e `HAVING`?",
+        opts: [
+          "HAVING é mais rápido porque usa sempre índices",
+          "WHERE filtra linhas antes do GROUP BY; HAVING filtra grupos após a agregação",
+          "WHERE aceita COUNT() e HAVING não",
+          "São sinônimos idênticos"
+        ],
+        ans: 1,
+        why: "WHERE reduz as linhas de entrada antes de formar grupos; HAVING avalia predicados sobre cada grupo agregado."
+      },
+      {
+        id: "Q11", module: 4,
+        q: "Por que `COUNT(CASE WHEN http_status >= 500 THEN 1 ELSE 0 END)` produz contagem errada?",
+        opts: [
+          "CASE WHEN não pode ser usado dentro de COUNT",
+          "COUNT conta `0` como valor não-nulo, retornando o total de linhas em vez de apenas os erros 5xx",
+          "http_status >= 500 retorna texto",
+          "Falta o GROUP BY obrigatório"
+        ],
+        ans: 1,
+        why: "COUNT(expr) só ignora NULL. Para contar condicionalmente, use `SUM(CASE WHEN cond THEN 1 ELSE 0 END)` ou `COUNT(CASE WHEN cond THEN 1 END)`."
+      },
+      {
+        id: "Q12", module: 4,
+        q: "Como o `GROUP BY` trata múltiplas linhas onde a coluna agrupada é `NULL`?",
+        opts: [
+          "Descarta todas antes de agrupar",
+          "Cria um grupo separado para cada linha NULL",
+          "Agrupa todas as linhas NULL juntas em um único grupo",
+          "Lança erro de agrupamento"
+        ],
+        ans: 2,
+        why: "Embora `NULL = NULL` seja UNKNOWN no WHERE, o GROUP BY considera valores NULL equivalentes entre si para fins de agrupamento."
+      },
+      {
+        id: "Q13", module: 5,
+        q: "O que ocorre com `WHERE id NOT IN (10, 20, NULL)`?",
+        opts: [
+          "Retorna todos os IDs diferentes de 10 e 20",
+          "Retorna sempre 0 linhas",
+          "Ignora o NULL da lista",
+          "Retorna apenas as linhas com id NULL"
+        ],
+        ans: 1,
+        why: "`id != 10 AND id != 20 AND id != NULL` avalia para `TRUE AND TRUE AND UNKNOWN` = `UNKNOWN` (ou `FALSE`), nunca `TRUE`."
+      },
+      {
+        id: "Q14", module: 5,
+        q: "Qual vantagem prática de `EXISTS` sobre `IN` em subqueries correlacionadas?",
+        opts: [
+          "EXISTS ordena automaticamente o resultado",
+          "EXISTS faz curto-circuito no primeiro match e não sofre com armadilha de NULL no NOT EXISTS",
+          "EXISTS não precisa de cláusula WHERE na subquery",
+          "IN não funciona com chaves inteiras"
+        ],
+        ans: 1,
+        why: "EXISTS verifica apenas existência booleana (short-circuit no 1º registro encontrado) e NOT EXISTS trata NULLs com segurança."
+      },
+      {
+        id: "Q15", module: 5,
+        q: "Quando usar uma CTE (`WITH`) traz ganho claro sobre uma única query com múltiplos JOINs?",
+        opts: [
+          "Quando precisamos pré-agregar tabelas de fatos em granularidades diferentes antes de juntar",
+          "Para substituir o PRIMARY KEY",
+          "Para evitar o uso de SELECT",
+          "Quando queremos ignorar FOREIGN KEYs"
+        ],
+        ans: 0,
+        why: "Pré-agregar cada tabela 1:N em sua própria CTE evita duplicação cruzada (M×N) e torna o pipeline legível."
+      },
+      {
+        id: "Q16", module: 6,
+        q: "Em um Anti-Join usando `LEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id WHERE d.delivery_id IS NULL`, o que significa cada linha retornada?",
+        opts: [
+          "Deliveries órfãs sem endpoint",
+          "Endpoints que não possuem nenhuma linha correspondente em deliveries",
+          "Apenas endpoints desativados",
+          "Deliveries com timeout"
+        ],
+        ans: 1,
+        why: "O LEFT JOIN preserva todos os endpoints e preenche colunas de deliveries com NULL quando não há match; o `WHERE d.delivery_id IS NULL` isola exatamente esses casos."
+      },
+      {
+        id: "Q17", module: 6,
+        q: "Para selecionar exatamente UMA linha mais recente por endpoint quando há timestamps `delivered_at` empatados, o que fazer?",
+        opts: [
+          "Usar apenas `GROUP BY endpoint_id` com `MAX(delivered_at)`",
+          "Incluir um critério secundário único no desempate, como `(delivered_at, delivery_id)`",
+          "Remover o ORDER BY",
+          "Usar `DISTINCT endpoint_id`"
+        ],
+        ans: 1,
+        why: "Comparação composta por `(delivered_at, delivery_id)` garante unicidade mesmo quando duas entregas ocorreram no mesmo segundo."
+      },
+      {
+        id: "Q18", module: 6,
+        q: "Na divisão relacional ('clientes com eventos 2xx em invoice.paid E order.created'), por que `HAVING COUNT(d.event_type) = 2` é insuficiente?",
+        opts: [
+          "Porque COUNT ignora strings",
+          "Porque um cliente com 2 eventos 'invoice.paid' e 0 'order.created' passaria na contagem; exige COUNT(DISTINCT d.event_type) = 2",
+          "Porque HAVING exige SUM()",
+          "Porque IN não aceita strings"
+        ],
+        ans: 1,
+        why: "Sem DISTINCT, repetições do mesmo evento inflam a contagem e falsificam a cobertura dos 2 tipos."
+      }
+    ];
+
+    const STORAGE_KEY_QUIZ = "hr_sql_basic_quiz_state_v1";
+    function loadQuizState() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY_QUIZ) || "{}");
+        return { answers: parsed.answers || {}, wrong: new Set(parsed.wrong || []) };
+      } catch {
+        return { answers: {}, wrong: new Set() };
+      }
+    }
+    function saveQuizState() {
+      try {
+        localStorage.setItem(STORAGE_KEY_QUIZ, JSON.stringify({
+          answers: quizState.answers,
+          wrong: [...quizState.wrong]
+        }));
+      } catch {}
+    }
+
+    let quizState = loadQuizState();
+    let wrongOnlyMode = false;
+    let examInterval = null;
+    let examSecondsLeft = 12 * 60;
+
+    function updateQuizScoreUI() {
+      let correctCount = 0;
+      QUIZ_QUESTIONS.forEach((q) => {
+        if (quizState.answers[q.id] === q.ans) correctCount++;
+      });
+      document.getElementById("quiz-score-pill").textContent = `Acertos: ${correctCount}/${QUIZ_QUESTIONS.length}`;
+      const wrongBtn = document.getElementById("wrong-only-btn");
+      wrongBtn.textContent = `Só o que errei (${quizState.wrong.size})`;
+      wrongBtn.classList.toggle("primary", wrongOnlyMode);
+    }
+
+    function renderQuiz() {
+      updateQuizScoreUI();
+      const modFilter = document.getElementById("quiz-module-filter").value;
+      const items = QUIZ_QUESTIONS.filter((q) => {
+        if (modFilter !== "all" && String(q.module) !== modFilter) return false;
+        if (wrongOnlyMode && !quizState.wrong.has(q.id)) return false;
+        return true;
+      });
+
+      const list = document.getElementById("quiz-list");
+      if (!items.length) {
+        list.innerHTML = `<div class="status-bar ok">Nenhuma questão pendente neste filtro!</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map((q) => {
+        const chosen = quizState.answers[q.id];
+        const answered = chosen !== undefined;
+        const optsHtml = q.opts.map((optText, idx) => {
+          let cls = "opt";
+          if (answered) {
+            if (idx === q.ans) cls += " correct";
+            else if (idx === chosen) cls += " wrong";
+          }
+          return `<button class="${cls}" data-qid="${q.id}" data-idx="${idx}">${String.fromCharCode(65 + idx)}) ${escapeHtml(optText)}</button>`;
+        }).join("");
+        return `
+          <div class="q-card">
+            <div style="font:700 0.8rem var(--font-mono);color:var(--acc);margin-bottom:4px;">${q.id} · Módulo 0${q.module}</div>
+            <div style="font-weight:600;margin-bottom:8px;">${escapeHtml(q.q)}</div>
+            ${optsHtml}
+            <div class="rationale ${answered ? "show" : ""}">${escapeHtml(q.why)}</div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll(".opt").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const qid = btn.dataset.qid;
+          const idx = Number(btn.dataset.idx);
+          const qObj = QUIZ_QUESTIONS.find((item) => item.id === qid);
+          quizState.answers[qid] = idx;
+          if (idx === qObj.ans) quizState.wrong.delete(qid);
+          else quizState.wrong.add(qid);
+          saveQuizState();
+          renderQuiz();
+        });
+      });
+    }
+
+    document.getElementById("quiz-module-filter").addEventListener("change", renderQuiz);
+    document.getElementById("wrong-only-btn").addEventListener("click", () => {
+      wrongOnlyMode = !wrongOnlyMode;
+      renderQuiz();
+    });
+    document.getElementById("reset-quiz-btn").addEventListener("click", () => {
+      quizState = { answers: {}, wrong: new Set() };
+      wrongOnlyMode = false;
+      saveQuizState();
+      renderQuiz();
+    });
+    document.getElementById("start-exam-btn").addEventListener("click", () => {
+      const pill = document.getElementById("exam-timer-pill");
+      const btn = document.getElementById("start-exam-btn");
+      if (examInterval) {
+        clearInterval(examInterval);
+        examInterval = null;
+        pill.style.display = "none";
+        btn.textContent = "Iniciar Prova (12 min)";
+        return;
+      }
+      quizState.answers = {};
+      saveQuizState();
+      wrongOnlyMode = false;
+      document.getElementById("quiz-module-filter").value = "all";
+      renderQuiz();
+
+      examSecondsLeft = 12 * 60;
+      pill.style.display = "inline-block";
+      btn.textContent = "Parar Cronômetro";
+      const tick = () => {
+        const mm = String(Math.floor(examSecondsLeft / 60)).padStart(2, "0");
+        const ss = String(examSecondsLeft % 60).padStart(2, "0");
+        pill.textContent = `${mm}:${ss}`;
+        if (examSecondsLeft <= 0) {
+          clearInterval(examInterval);
+          examInterval = null;
+          pill.textContent = "00:00 · Tempo esgotado!";
+          btn.textContent = "Iniciar Prova (12 min)";
+        }
+        examSecondsLeft--;
+      };
+      tick();
+      examInterval = setInterval(tick, 1000);
+    });
+
+    renderQuiz();
   </script>
 </body>
 </html>
