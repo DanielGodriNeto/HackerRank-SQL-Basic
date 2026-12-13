@@ -51,3 +51,24 @@ SELECT
   ) AS error_rate_pct
 FROM deliveries;
 ```
+
+## Tabela Verdade da Lógica Ternária
+
+```mermaid
+flowchart LR
+    NULLVAL["Comparação com NULL (=, !=, <, >)"] --> UNK["Resultado: UNKNOWN"]
+    UNK --> WHERE_DEC["WHERE avalia apenas TRUE"]
+    WHERE_DEC --> DROP["UNKNOWN e FALSE são descartados"]
+    ISNULL["col IS NULL / IS NOT NULL"] --> BOOL["Resultado: TRUE ou FALSE"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **`WHERE account_manager != 'Ana'` exclui `NULL`s:** se `account_manager` for `NULL`, `'NULL != Ana'` vira `UNKNOWN` e a linha some! O correto é `WHERE account_manager != 'Ana' OR account_manager IS NULL` (ou `IS NOT 'Ana'` no SQLite/Postgres `IS DISTINCT FROM`).
+2. **`COUNT(*)` após `LEFT JOIN`:** conta a linha vazia da tabela direita como `1`! Use `COUNT(tabela_direita.pk)` para obter `0` quando não há correspondência.
+3. **`AVG(latency_ms)` vs. `AVG(COALESCE(latency_ms, 0))`:** `AVG(col)` ignora `NULL`; transformar `NULL` em `0` reduz artificialmente a média real das respostas recebidas.
+4. **`SUM()` sem `GROUP BY` em filtro sem matches:** retorna uma única linha contendo `NULL`, não `0`. Envolva com `COALESCE(SUM(...), 0)`.
+
+## Conexões Obsidian
+- Anterior: [[02-JOINs-Relacionamentos-e-Filtros-ON-vs-WHERE]]
+- Próximo: [[04-GROUP-BY-HAVING-e-Agregacao-Condicional]]
+- Relacionados: [[05-Subqueries-CTEs-e-EXISTS]], [[CHEATSHEET-SQL-Basic]]
