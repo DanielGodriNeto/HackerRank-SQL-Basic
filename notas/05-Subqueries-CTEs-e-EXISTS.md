@@ -74,3 +74,21 @@ flowchart TD
 - Anterior: [[04-GROUP-BY-HAVING-e-Agregacao-Condicional]]
 - Próximo: [[06-Padroes-Classicos-de-Entrevista-SQL]]
 - Relacionados: [[03-Agregacoes-Logica-Ternaria-e-NULLs]], [[00-MAPA-HackerRank-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Clientes sem nenhuma entrega registrada (via `NOT EXISTS`):** retorne `customer_id` e `company_name` de quem não possui nenhuma linha associada em `deliveries`.
+   - *Gabarito comentado:*
+     ```sql
+     SELECT c.customer_id, c.company_name
+     FROM customers c
+     WHERE NOT EXISTS (
+       SELECT 1
+       FROM endpoints e
+       INNER JOIN deliveries d ON d.endpoint_id = e.endpoint_id
+       WHERE e.customer_id = c.customer_id
+     );
+     ```
+2. **Entregas acima da latência média global:** filtre `WHERE latency_ms > (SELECT AVG(latency_ms) FROM deliveries)`.
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+No `pulsehook-api` (`v0.3.0`), as queries de `/api/v1/analytics/*` combinam **CTEs (`WITH`)** para isolar pré-agregações temporais antes de calcular rankings e totais acumulados, mantendo o SQL modular, legível em revisão e fácil de inspecionar via `EXPLAIN (ANALYZE, BUFFERS)`.
