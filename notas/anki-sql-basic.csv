@@ -1,0 +1,31 @@
+Front,Back,Tags
+"Qual é a ordem lógica de execução das principais cláusulas SQL?","FROM/JOIN -> WHERE -> GROUP BY -> HAVING -> SELECT -> DISTINCT -> ORDER BY -> LIMIT/OFFSET.",sql;module-01
+"Por que usar um alias criado no SELECT dentro do WHERE causa erro em SQL padrão?","Porque o WHERE executa logicamente antes do SELECT, quando o alias ainda não existe.",sql;module-01
+"O que acontece com WHERE latency_ms BETWEEN 300 AND 100?","Não lança erro, mas retorna 0 linhas porque BETWEEN exige >= 300 AND <= 100.",sql;module-01
+"Qual operador tem maior precedência: AND ou OR?","AND tem precedência sobre OR; sempre use parênteses explícitos ao combinar os dois.",sql;module-01
+"Por que queries com ORDER BY + LIMIT devem incluir uma coluna única de desempate?","Sem critério único (ex.: id ASC), linhas empatadas podem alternar de ordem entre execuções.",sql;module-01
+"Qual é o impacto de colocar um filtro da tabela direita no WHERE de um LEFT JOIN?","Linhas com NULL na tabela direita falham no WHERE (= UNKNOWN), transformando o LEFT JOIN em INNER JOIN.",sql;module-02
+"Onde colocar um filtro opcional da tabela direita para preservar linhas sem match no LEFT JOIN?","Dentro da cláusula ON do LEFT JOIN.",sql;module-02
+"Como evitar auto-pares (A,A) e pares espelhados (A,B)/(B,A) em um SELF JOIN?","Adicionar a condição a.id < b.id no ON.",sql;module-02
+"Qual é o risco de juntar duas tabelas 1:N diferentes na mesma query antes de agregar?","Produto cartesiano parcial entre as duas tabelas filhas, multiplicando contagens e somas.",sql;module-02
+"Como resolver corretamente o cruzamento de duas agregações 1:N distintas por cliente?","Pré-agregar cada tabela em sua própria CTE (WITH) antes de fazer JOIN com a dimensão principal.",sql;module-02
+"Quais são os três valores possíveis na lógica booleana do SQL (3VL)?","TRUE, FALSE e UNKNOWN (produzido por comparações com NULL).",sql;module-03
+"Por que WHERE account_manager != 'Clara' exclui linhas com NULL?","Porque NULL != 'Clara' avalia para UNKNOWN, e o WHERE aceita apenas TRUE.",sql;module-03
+"Qual a diferença entre COUNT(*) e COUNT(coluna)?","COUNT(*) conta todas as linhas (incluindo NULLs); COUNT(coluna) ignora valores NULL.",sql;module-03
+"O que SUM(col) retorna sem GROUP BY quando nenhuma linha satisfaz o WHERE?","Retorna uma linha com valor NULL (use COALESCE(SUM(col), 0) para obter 0).",sql;module-03
+"Como evitar erro de divisão por zero em SQL ANSI?","Envolvendo o denominador com NULLIF(denominador, 0).",sql;module-03
+"Qual é a diferença fundamental entre WHERE e HAVING?","WHERE filtra linhas individuais antes do GROUP BY; HAVING filtra grupos após a agregação.",sql;module-04
+"Por que COUNT(CASE WHEN cond THEN 1 ELSE 0 END) está errado para contagem condicional?","Porque 0 não é NULL; o COUNT acaba contando todas as linhas. Use SUM(CASE ... ELSE 0 END) ou omita o ELSE.",sql;module-04
+"Como o GROUP BY agrupa valores NULL?","Todos os NULLs da coluna agrupada são reunidos em um único grupo.",sql;module-04
+"Onde devemos colocar filtros em colunas não agregadas (ex.: data >= X) em queries com GROUP BY?","No WHERE, para reduzir linhas antes do agrupamento e permitir uso de índices.",sql;module-04
+"O que ocorre quando uma expressão `x NOT IN (SELECT y ...)` recebe qualquer NULL da subquery?","Toda a expressão avalia para UNKNOWN ou FALSE e retorna 0 linhas.",sql;module-05
+"Qual é a alternativa segura e idiomática para NOT IN quando há risco de NULL?","NOT EXISTS com subquery correlacionada.",sql;module-05
+"Por que EXISTS costuma ser eficiente para checar presença?","Porque faz short-circuit no primeiro registro encontrado que satisfaz a condição.",sql;module-05
+"O que acontece se uma subquery escalar (`WHERE x = (SELECT ...)`) retornar mais de 1 linha?","Erro em tempo de execução (subquery must return only one row).",sql;module-05
+"Quais são as duas formas padrão de implementar Anti-Join em SQL?","LEFT JOIN tabela_b ... WHERE tabela_b.pk IS NULL ou WHERE NOT EXISTS (...).",sql;module-06
+"Por que COUNT(*) após LEFT JOIN não deve ser usado para contar filhos por pai?","Porque a linha NULL gerada pelo LEFT JOIN para pais sem filhos seria contada como 1; use COUNT(filho.pk).",sql;module-06
+"Como garantir exatamente 1 linha mais recente por grupo sob empate de timestamps?","Desempate composto com NOT EXISTS comparando (d2.ts > d1.ts OR (d2.ts = d1.ts AND d2.id > d1.id)).",sql;module-06
+"Na divisão relacional ('clientes com ambos eventos A e B'), por que HAVING COUNT(DISTINCT event_type) = 2 é obrigatório?","Sem DISTINCT, duas ocorrências do mesmo evento A satisfariam COUNT = 2 sem ter B.",sql;module-06
+"Por que OFFSET profundo (ex.: OFFSET 50000) degrada latência em paginação SQL?","Porque o banco precisa varrer e descartar todas as 50.000 linhas anteriores; keyset pagination com índice é O(log N).",sql;module-01
+"No benchmark SQLite com 60.000 linhas do lab, o que o EXPLAIN QUERY PLAN mostrou sem índice vs com índice composto na query W1?","Mudou de SCAN deliveries + USE TEMP B-TREE FOR ORDER BY (1.552 ms) para SEARCH USING INDEX (0.020 ms, 76.8x mais rápido).",sql;benchmark
+"Por que um COVERING INDEX acelera consultas de agregação sem visitar a tabela principal?","Porque todas as colunas necessárias no WHERE, GROUP BY e SELECT já estão contidas no próprio índice B-Tree.",sql;benchmark
