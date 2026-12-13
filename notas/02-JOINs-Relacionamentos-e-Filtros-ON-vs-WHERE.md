@@ -1,0 +1,51 @@
+---
+title: "Módulo 02 — JOINs, Relacionamentos e Filtros ON vs. WHERE"
+module: 2
+track: HackerRank-SQL-Basic
+policy: Zero-Leak (100% autoral)
+tags: [sql, joins, left-join, self-join, relational-algebra]
+---
+
+# Módulo 02 — `JOINs`, Relacionamentos e Filtros `ON` vs. `WHERE`
+
+## Objetivos de Aprendizagem
+- Escolher entre `INNER JOIN`, `LEFT JOIN`, `CROSS JOIN` e `SELF JOIN` conforme a cardinalidade e o requisito de negócio.
+- Entender o impacto crítico de colocar filtros da tabela direita no `ON` versus no `WHERE` em um `LEFT JOIN`.
+- Prevenir explosão cartesiana acidental em relacionamentos `1:N` com `M:N` encadeados.
+
+## Matriz Comparativa de `JOINs`
+
+| Tipo de Join | Preserva linhas sem match da esquerda? | Preserva linhas sem match da direita? | Caso de Uso Típico |
+| :--- | :---: | :---: | :--- |
+| `INNER JOIN` | Não | Não | Somente pares válidos em ambos os lados |
+| `LEFT [OUTER] JOIN` | **Sim** (direita vira `NULL`) | Não | Listar todos os clientes mesmo sem entregas |
+| `CROSS JOIN` | Produto cartesiano (`A × B`) | Produto cartesiano (`A × B`) | Matriz de combinações (calendário × plano) |
+| `SELF JOIN` | Conforme tipo usado (`INNER`/`LEFT`) | Conforme tipo usado | Hierarquias (`manager_id`) ou comparação entre pares |
+
+## `ON` vs. `WHERE` no `LEFT JOIN` (Diferença Crítica)
+
+```sql
+-- CORRETO quando queremos TODOS os clientes e apenas contar entregas 5xx:
+-- O filtro de status fica no ON, preservando clientes sem falhas (com NULL à direita).
+SELECT c.customer_id, c.company_name, d.delivery_id
+FROM customers c
+LEFT JOIN endpoints e ON e.customer_id = c.customer_id
+LEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id
+                      AND d.http_status >= 500;
+
+-- ARMADILHA: mover d.http_status >= 500 para o WHERE elimina todas as linhas
+-- onde d.http_status é NULL, convertendo o LEFT JOIN em INNER JOIN.
+```
+
+## `SELF JOIN` Sem Auto-Pareamento
+
+```sql
+-- Pares distintos de clientes na mesma região e mesmo tier
+SELECT a.company_name AS client_a, b.company_name AS client_b, a.region
+FROM customers a
+INNER JOIN customers b
+   ON a.region = b.region
+  AND a.tier = b.tier
+  AND a.customer_id < b.customer_id;
+```
+Usar `a.customer_id < b.customer_id` evita tanto o pareamento de um registro consigo mesmo (`A-A`) quanto pares espelhados (`A-B` e `B-A`).
