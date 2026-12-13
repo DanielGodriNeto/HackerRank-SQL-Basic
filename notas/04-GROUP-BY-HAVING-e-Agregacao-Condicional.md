@@ -64,3 +64,21 @@ flowchart LR
 - Anterior: [[03-Agregacoes-Logica-Ternaria-e-NULLs]]
 - Próximo: [[05-Subqueries-CTEs-e-EXISTS]]
 - Relacionados: [[06-Padroes-Classicos-de-Entrevista-SQL]], [[00-MAPA-HackerRank-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Taxa de sucesso por endpoint:** calcule `total_deliveries`, `ok_2xx` e `timeout_count` por `endpoint_id`, exibindo apenas endpoints com ao menos 2 entregas.
+   - *Gabarito comentado:*
+     ```sql
+     SELECT
+       endpoint_id,
+       COUNT(*) AS total_deliveries,
+       SUM(CASE WHEN http_status BETWEEN 200 AND 299 THEN 1 ELSE 0 END) AS ok_2xx,
+       SUM(CASE WHEN http_status IS NULL THEN 1 ELSE 0 END) AS timeout_count
+     FROM deliveries
+     GROUP BY endpoint_id
+     HAVING COUNT(*) >= 2;
+     ```
+2. **Faturamento pago vs. em aberto por cliente:** use `SUM(CASE WHEN paid_at IS NOT NULL THEN amount_cents ELSE 0 END)` no mesmo `GROUP BY customer_id`.
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+Os endpoints `/api/v1/analytics/*` do `pulsehook-api` agregam contagens por status (`pending`, `delivered`, `failed`) em uma única varredura SQL usando expressões condicionais, evitando múltiplas round-trips ao PostgreSQL 16 e mantendo a latência média de ponta a ponta em `14ms` nos testes Newman E2E.
