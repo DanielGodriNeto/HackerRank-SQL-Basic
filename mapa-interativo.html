@@ -185,6 +185,72 @@
       transition: width 0.2s ease;
     }
     .quick-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .lab-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 960px) { .lab-grid { grid-template-columns: 1fr; } }
+    .challenge-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 480px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .challenge-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #0d1117;
+      color: var(--ink);
+      cursor: pointer;
+      font: 500 0.84rem/1.35 var(--font-mono);
+    }
+    .challenge-btn:hover { border-color: var(--acc); }
+    .challenge-btn.active { border-color: var(--acc); background: var(--acc-bg); }
+    .challenge-btn.solved { border-left: 4px solid var(--ok); }
+    textarea.sql-editor {
+      width: 100%;
+      min-height: 155px;
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 12px;
+      font: 13.5px/1.5 var(--font-mono);
+      resize: vertical;
+      outline: none;
+    }
+    textarea.sql-editor:focus { border-color: var(--teal); }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+    .status-bar {
+      padding: 10px 14px;
+      border-radius: 6px;
+      font: 600 0.86rem var(--font-mono);
+      background: var(--teal-bg);
+      color: var(--teal);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      margin-top: 10px;
+    }
+    .status-bar.ok { background: var(--ok-bg); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); }
+    .status-bar.err { background: var(--bad-bg); color: #fca5a5; border-color: rgba(248, 81, 73, 0.4); }
+    .status-bar.warn { background: var(--acc-bg); color: var(--acc); border-color: rgba(245, 158, 11, 0.4); }
+    .table-wrap { overflow-x: auto; margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; }
+    table.sql-res { width: 100%; border-collapse: collapse; font: 12.6px/1.45 var(--font-mono); }
+    table.sql-res th, table.sql-res td {
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      white-space: nowrap;
+    }
+    table.sql-res th { background: #0d1117; color: var(--acc); }
+    table.sql-res tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .null-cell { color: var(--mute); font-style: italic; }
+    .schema-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   </style>
 </head>
 <body>
@@ -225,8 +291,44 @@
 
     <section id="view-lab" class="view">
       <div class="panel">
-        <h3>SQLite WASM Playground &amp; Juiz Automático</h3>
-        <p class="lead">Carregando módulo de runtime WebAssembly...</p>
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+          <div>
+            <div class="eyebrow">Runtime Real WebAssembly · sql.js (SQLite)</div>
+            <h3>CloudPulse SQL Playground &amp; Juiz Automático (12 Desafios)</h3>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <span class="pill" id="wasm-status-pill">WASM: aguardando inicialização</span>
+            <span class="pill ok" id="judge-score-pill">Resolvidos: 0/12</span>
+            <button class="btn-sm" id="reset-db-btn">Resetar Banco CloudPulse</button>
+          </div>
+        </div>
+        <div class="schema-chips" id="schema-chips"></div>
+      </div>
+
+      <div class="lab-grid">
+        <div class="panel">
+          <h3 style="font-size:1rem;">Desafios Autorais (C01–C12)</h3>
+          <p class="lead" style="font-size:0.85rem;margin-bottom:10px;">
+            Selecione um desafio para ver o enunciado e validar sua query contra a solução canônica.
+          </p>
+          <div class="challenge-list" id="challenge-list"></div>
+        </div>
+
+        <div class="panel">
+          <div id="challenge-header"></div>
+          <label for="sql-editor" style="display:block;font:600 0.8rem var(--font-mono);color:var(--mute);margin:10px 0 6px;">
+            Editor SQL (Ctrl+Enter executa · Execute no banco CloudPulse em memória)
+          </label>
+          <textarea id="sql-editor" class="sql-editor" spellcheck="false"></textarea>
+          <div class="toolbar">
+            <button class="btn-sm primary" id="run-sql-btn">▶ Executar Query</button>
+            <button class="btn-sm ok" id="judge-sql-btn">✓ Submeter ao Juiz</button>
+            <button class="btn-sm" id="explain-sql-btn">EXPLAIN QUERY PLAN</button>
+            <button class="btn-sm" id="show-solution-btn">Ver Solução Canônica</button>
+          </div>
+          <div id="sql-feedback" class="status-bar" style="display:none;"></div>
+          <div id="sql-output"></div>
+        </div>
       </div>
     </section>
 
@@ -487,6 +589,434 @@
     }
 
     selectModule("M01");
+
+    const SCHEMA_SEED_SQL = `
+PRAGMA foreign_keys = ON;
+DROP TABLE IF EXISTS deliveries;
+DROP TABLE IF EXISTS endpoints;
+DROP TABLE IF EXISTS invoices;
+DROP TABLE IF EXISTS customers;
+
+CREATE TABLE customers (
+    customer_id INTEGER PRIMARY KEY,
+    slug TEXT NOT NULL UNIQUE,
+    company_name TEXT NOT NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('starter', 'pro', 'enterprise')),
+    region TEXT NOT NULL,
+    signup_date TEXT NOT NULL,
+    account_manager TEXT
+);
+CREATE TABLE endpoints (
+    endpoint_id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id),
+    target_url TEXT NOT NULL,
+    is_active INTEGER NOT NULL CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL
+);
+CREATE TABLE deliveries (
+    delivery_id INTEGER PRIMARY KEY,
+    endpoint_id INTEGER NOT NULL REFERENCES endpoints(endpoint_id),
+    event_type TEXT NOT NULL,
+    http_status INTEGER,
+    latency_ms INTEGER,
+    payload_bytes INTEGER NOT NULL,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    delivered_at TEXT NOT NULL
+);
+CREATE TABLE invoices (
+    invoice_id INTEGER PRIMARY KEY,
+    customer_id INTEGER NOT NULL REFERENCES customers(customer_id),
+    billing_month TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    paid_at TEXT
+);
+
+INSERT INTO customers (customer_id, slug, company_name, tier, region, signup_date, account_manager) VALUES
+    (1, 'acme-pay',        'Acme Payments',    'enterprise', 'sa-east', '2026-01-10', 'Clara'),
+    (2, 'orbit-logistics', 'Orbit Logistics',  'pro',        'sa-east', '2026-01-10', 'Bruno'),
+    (3, 'nova-retail',     'Nova Retail',      'pro',        'us-east', '2026-02-05', NULL),
+    (4, 'kuro-fintech',    'Kuro Fintech',     'enterprise', 'us-east', '2026-03-12', 'Clara'),
+    (5, 'solaris-health',  'Solaris Health',   'starter',    'eu-west', '2026-04-01', NULL),
+    (6, 'vortex-media',    'Vortex Media',     'starter',    'sa-east', '2026-05-18', 'Bruno'),
+    (7, 'atlas-cloud',     'Atlas Cloud',      'pro',        'eu-west', '2026-06-20', 'Bruno'),
+    (8, 'zenith-labs',     'Zenith Labs',      'starter',    'us-east', '2026-07-01', NULL);
+
+INSERT INTO endpoints (endpoint_id, customer_id, target_url, is_active, created_at) VALUES
+    (101, 1, 'https://hooks.acmepay.example/webhooks/orders',     1, '2026-01-11'),
+    (102, 1, 'https://legacy.acmepay.example/webhooks/billing',   0, '2026-01-15'),
+    (103, 2, 'https://api.orbitlog.example/webhooks/shipping',    1, '2026-01-20'),
+    (104, 3, 'https://events.novaretail.example/webhooks/cart',   1, '2026-02-06'),
+    (105, 4, 'https://core.kurofin.example/webhooks/settlement',  1, '2026-03-15'),
+    (106, 5, 'https://ingest.solaris.example/webhooks/lab',       0, '2026-04-05'),
+    (107, 7, 'https://edge.atlascloud.example/webhooks/deploy',   1, '2026-06-22'),
+    (108, 4, 'https://backup.kurofin.example/webhooks/audit',     1, '2026-07-10');
+
+INSERT INTO deliveries (delivery_id, endpoint_id, event_type, http_status, latency_ms, payload_bytes, retry_count, delivered_at) VALUES
+    (1001, 101, 'invoice.paid',   200,  85,  1420, 0, '2026-12-01T10:00:00Z'),
+    (1002, 101, 'order.created',  200, 120,  2100, 0, '2026-12-02T11:15:00Z'),
+    (1003, 101, 'invoice.paid',   202,  95,  1510, 0, '2026-12-03T14:20:00Z'),
+    (1004, 102, 'invoice.paid',   500, 410,  1390, 2, '2026-11-28T09:00:00Z'),
+    (1005, 103, 'order.created',  200, 180,  3200, 0, '2026-12-01T12:00:00Z'),
+    (1006, 103, 'order.created',  503, 620,  3180, 3, '2026-12-04T16:40:00Z'),
+    (1007, 103, 'webhook.ping',   200,  45,   256, 0, '2026-12-05T08:30:00Z'),
+    (1008, 104, 'order.created',  200, 210,  1980, 0, '2026-12-02T09:10:00Z'),
+    (1009, 104, 'invoice.paid',   NULL, NULL, 1750, 3, '2026-12-03T19:00:00Z'),
+    (1010, 104, 'user.suspended', 429, 310,   940, 1, '2026-12-06T10:05:00Z'),
+    (1011, 105, 'invoice.paid',   200, 180,  2450, 0, '2026-12-02T15:00:00Z'),
+    (1012, 105, 'order.created',  500, 740,  2890, 2, '2026-12-05T18:45:00Z'),
+    (1013, 105, 'invoice.paid',   502, 510,  2410, 1, '2026-12-08T21:00:00Z'),
+    (1014, 105, 'webhook.ping',   200,  60,   256, 0, '2026-12-08T21:00:00Z'),
+    (1015, 107, 'order.created',  200, 140,  1640, 0, '2026-12-04T07:20:00Z'),
+    (1016, 107, 'webhook.ping',   NULL, NULL,  256, 3, '2026-12-07T11:30:00Z'),
+    (1017, 101, 'user.suspended', 200, 110,   880, 0, '2026-12-09T13:10:00Z'),
+    (1018, 103, 'invoice.paid',   200, 130,  1540, 0, '2026-12-09T15:50:00Z'),
+    (1019, 107, 'order.created',  500, 490,  1690, 2, '2026-12-10T09:00:00Z'),
+    (1020, 104, 'webhook.ping',   200,  50,   256, 0, '2026-12-10T10:00:00Z');
+
+INSERT INTO invoices (invoice_id, customer_id, billing_month, amount_cents, paid_at) VALUES
+    (501, 1, '2026-11', 49900, '2026-11-05'),
+    (502, 1, '2026-12', 49900, '2026-12-04'),
+    (503, 2, '2026-11', 19900, '2026-11-06'),
+    (504, 2, '2026-12', 19900, NULL),
+    (505, 3, '2026-11', 19900, '2026-11-08'),
+    (506, 3, '2026-12', 19900, '2026-12-07'),
+    (507, 4, '2026-11', 49900, '2026-11-03'),
+    (508, 4, '2026-12', 49900, NULL),
+    (509, 5, '2026-12',  4900, NULL),
+    (510, 6, '2026-12',  4900, '2026-12-02'),
+    (511, 7, '2026-12', 19900, '2026-12-03');
+`;
+
+    const CHALLENGES = [
+      {
+        code: "C01", module: 1, difficulty: "Basic", orderSensitive: true,
+        title: "Filtros compostos e precedência booleana",
+        prompt: "Liste customer_id, company_name e tier dos clientes da região 'sa-east' cujo tier seja 'pro' ou 'enterprise', ordenados por signup_date ASC e customer_id ASC.",
+        starter: "SELECT customer_id, company_name, tier\nFROM customers\nWHERE region = 'sa-east'\nORDER BY customer_id ASC;",
+        solution: "SELECT customer_id, company_name, tier\nFROM customers\nWHERE region = 'sa-east'\n  AND (tier = 'pro' OR tier = 'enterprise')\nORDER BY signup_date ASC, customer_id ASC;"
+      },
+      {
+        code: "C02", module: 1, difficulty: "Basic", orderSensitive: true,
+        title: "Faixa inclusiva e desempate determinístico",
+        prompt: "Retorne delivery_id, endpoint_id e latency_ms das entregas com http_status = 200 e latency_ms entre 100 e 200 inclusive, ordenadas por latency_ms DESC, delivery_id ASC.",
+        starter: "SELECT delivery_id, endpoint_id, latency_ms\nFROM deliveries\nWHERE http_status = 200;",
+        solution: "SELECT delivery_id, endpoint_id, latency_ms\nFROM deliveries\nWHERE http_status = 200\n  AND latency_ms BETWEEN 100 AND 200\nORDER BY latency_ms DESC, delivery_id ASC;"
+      },
+      {
+        code: "C03", module: 2, difficulty: "Basic", orderSensitive: true,
+        title: "LEFT JOIN preservando clientes sem endpoints ativos",
+        prompt: "Para todos os clientes, retorne customer_id, company_name e active_endpoints (quantidade de endpoints com is_active = 1), mantendo quem possui 0, ordenado por active_endpoints DESC, customer_id ASC.",
+        starter: "SELECT c.customer_id, c.company_name, COUNT(e.endpoint_id) AS active_endpoints\nFROM customers c\nLEFT JOIN endpoints e ON e.customer_id = c.customer_id\nGROUP BY c.customer_id, c.company_name;",
+        solution: "SELECT c.customer_id, c.company_name, COUNT(e.endpoint_id) AS active_endpoints\nFROM customers c\nLEFT JOIN endpoints e\n  ON e.customer_id = c.customer_id\n AND e.is_active = 1\nGROUP BY c.customer_id, c.company_name\nORDER BY active_endpoints DESC, c.customer_id ASC;"
+      },
+      {
+        code: "C04", module: 2, difficulty: "Intermediate", orderSensitive: true,
+        title: "SELF JOIN de pares únicos por região",
+        prompt: "Liste pares distintos (company_a, company_b, region) de clientes diferentes na mesma região e com o mesmo account_manager não nulo, sem espelhar pares, ordenados por region, company_a, company_b.",
+        starter: "SELECT a.company_name AS company_a, b.company_name AS company_b, a.region\nFROM customers a\nJOIN customers b ON a.region = b.region;",
+        solution: "SELECT a.company_name AS company_a, b.company_name AS company_b, a.region\nFROM customers a\nINNER JOIN customers b\n   ON a.region = b.region\n  AND a.account_manager = b.account_manager\n  AND a.customer_id < b.customer_id\nORDER BY a.region ASC, company_a ASC, company_b ASC;"
+      },
+      {
+        code: "C05", module: 3, difficulty: "Basic", orderSensitive: true,
+        title: "Lógica ternária (3VL) com NULL em account_manager",
+        prompt: "Retorne customer_id e company_name dos clientes cujo account_manager NÃO seja 'Clara' (incluindo clientes com account_manager NULL), ordenados por customer_id ASC.",
+        starter: "SELECT customer_id, company_name\nFROM customers\nWHERE account_manager != 'Clara'\nORDER BY customer_id ASC;",
+        solution: "SELECT customer_id, company_name\nFROM customers\nWHERE account_manager != 'Clara' OR account_manager IS NULL\nORDER BY customer_id ASC;"
+      },
+      {
+        code: "C06", module: 3, difficulty: "Basic", orderSensitive: true,
+        title: "COUNT(*) vs COUNT(coluna) e COALESCE de latência",
+        prompt: "Por endpoint_id que tenha ao menos 1 entrega, calcule total_attempts (COUNT(*)), http_responses (COUNT(http_status)) e avg_latency_ms arredondada em 1 casa (0.0 se todas forem timeout), ordenado por endpoint_id ASC.",
+        starter: "SELECT endpoint_id, COUNT(*) AS total_attempts\nFROM deliveries\nGROUP BY endpoint_id;",
+        solution: "SELECT endpoint_id, COUNT(*) AS total_attempts, COUNT(http_status) AS http_responses,\n       COALESCE(ROUND(AVG(latency_ms), 1), 0.0) AS avg_latency_ms\nFROM deliveries\nGROUP BY endpoint_id\nORDER BY endpoint_id ASC;"
+      },
+      {
+        code: "C07", module: 4, difficulty: "Basic", orderSensitive: true,
+        title: "WHERE vs HAVING com janela temporal",
+        prompt: "Considerando apenas entregas em dezembro de 2026 (delivered_at >= '2026-12-01T00:00:00Z'), liste event_type e total_events apenas para tipos com total_events >= 4, ordenados por total_events DESC, event_type ASC.",
+        starter: "SELECT event_type, COUNT(*) AS total_events\nFROM deliveries\nGROUP BY event_type;",
+        solution: "SELECT event_type, COUNT(*) AS total_events\nFROM deliveries\nWHERE delivered_at >= '2026-12-01T00:00:00Z'\nGROUP BY event_type\nHAVING COUNT(*) >= 4\nORDER BY total_events DESC, event_type ASC;"
+      },
+      {
+        code: "C08", module: 4, difficulty: "Intermediate", orderSensitive: true,
+        title: "Agregação condicional de SLA (2xx, 5xx, timeouts)",
+        prompt: "Por tier do cliente (incluindo tiers sem entregas), calcule ok_2xx, err_5xx e timeouts (http_status IS NULL), ordenando por ok_2xx DESC, tier ASC.",
+        starter: "SELECT c.tier, COUNT(d.delivery_id) AS ok_2xx\nFROM customers c\nLEFT JOIN endpoints e ON e.customer_id = c.customer_id\nLEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id\nGROUP BY c.tier;",
+        solution: "SELECT c.tier,\n       SUM(CASE WHEN d.http_status BETWEEN 200 AND 299 THEN 1 ELSE 0 END) AS ok_2xx,\n       SUM(CASE WHEN d.http_status >= 500 THEN 1 ELSE 0 END) AS err_5xx,\n       SUM(CASE WHEN d.delivery_id IS NOT NULL AND d.http_status IS NULL THEN 1 ELSE 0 END) AS timeouts\nFROM customers c\nLEFT JOIN endpoints e ON e.customer_id = c.customer_id\nLEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id\nGROUP BY c.tier\nORDER BY ok_2xx DESC, c.tier ASC;"
+      },
+      {
+        code: "C09", module: 5, difficulty: "Intermediate", orderSensitive: true,
+        title: "Anti-Join seguro com NOT EXISTS",
+        prompt: "Liste customer_id e company_name dos clientes que não possuem nenhuma entrega registrada em nenhum endpoint, usando NOT EXISTS, ordenados por customer_id ASC.",
+        starter: "SELECT c.customer_id, c.company_name\nFROM customers c\nORDER BY c.customer_id ASC;",
+        solution: "SELECT c.customer_id, c.company_name\nFROM customers c\nWHERE NOT EXISTS (\n    SELECT 1 FROM endpoints e\n    INNER JOIN deliveries d ON d.endpoint_id = e.endpoint_id\n    WHERE e.customer_id = c.customer_id\n)\nORDER BY c.customer_id ASC;"
+      },
+      {
+        code: "C10", module: 5, difficulty: "Intermediate", orderSensitive: true,
+        title: "CTE isolando faturamento vs entregas",
+        prompt: "Usando CTEs, retorne customer_id, company_name, paid_cents (soma de faturas pagas) e total_deliveries de todos os clientes cujo paid_cents supere 30000, ordenados por paid_cents DESC, customer_id ASC.",
+        starter: "WITH paid_totals AS (\n    SELECT customer_id, SUM(amount_cents) AS paid_cents\n    FROM invoices WHERE paid_at IS NOT NULL GROUP BY customer_id\n)\nSELECT * FROM paid_totals;",
+        solution: "WITH paid_totals AS (\n    SELECT customer_id, COALESCE(SUM(CASE WHEN paid_at IS NOT NULL THEN amount_cents ELSE 0 END), 0) AS paid_cents\n    FROM invoices GROUP BY customer_id\n), delivery_totals AS (\n    SELECT e.customer_id, COUNT(d.delivery_id) AS total_deliveries\n    FROM endpoints e LEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id\n    GROUP BY e.customer_id\n)\nSELECT c.customer_id, c.company_name, COALESCE(p.paid_cents, 0) AS paid_cents, COALESCE(dt.total_deliveries, 0) AS total_deliveries\nFROM customers c\nLEFT JOIN paid_totals p ON p.customer_id = c.customer_id\nLEFT JOIN delivery_totals dt ON dt.customer_id = c.customer_id\nWHERE COALESCE(p.paid_cents, 0) > 30000\nORDER BY paid_cents DESC, c.customer_id ASC;"
+      },
+      {
+        code: "C11", module: 6, difficulty: "Intermediate", orderSensitive: true,
+        title: "Última entrega por endpoint com desempate",
+        prompt: "Retorne endpoint_id, delivery_id, event_type e delivered_at da entrega mais recente de cada endpoint (em caso de empate de delivered_at, escolha o maior delivery_id), ordenado por endpoint_id ASC.",
+        starter: "SELECT endpoint_id, MAX(delivered_at) AS delivered_at\nFROM deliveries\nGROUP BY endpoint_id;",
+        solution: "SELECT d1.endpoint_id, d1.delivery_id, d1.event_type, d1.delivered_at\nFROM deliveries d1\nWHERE NOT EXISTS (\n    SELECT 1 FROM deliveries d2\n    WHERE d2.endpoint_id = d1.endpoint_id\n      AND (d2.delivered_at > d1.delivered_at OR (d2.delivered_at = d1.delivered_at AND d2.delivery_id > d1.delivery_id))\n)\nORDER BY d1.endpoint_id ASC;"
+      },
+      {
+        code: "C12", module: 6, difficulty: "Intermediate", orderSensitive: true,
+        title: "Divisão relacional: ambos eventos críticos 2xx",
+        prompt: "Liste customer_id e company_name dos clientes que dispararam AMBOS os eventos 'invoice.paid' e 'order.created' com http_status BETWEEN 200 AND 299, ordenados por customer_id ASC.",
+        starter: "SELECT c.customer_id, c.company_name\nFROM customers c\nINNER JOIN endpoints e ON e.customer_id = c.customer_id\nINNER JOIN deliveries d ON d.endpoint_id = e.endpoint_id\nGROUP BY c.customer_id, c.company_name;",
+        solution: "SELECT c.customer_id, c.company_name\nFROM customers c\nINNER JOIN endpoints e ON e.customer_id = c.customer_id\nINNER JOIN deliveries d ON d.endpoint_id = e.endpoint_id\nWHERE d.http_status BETWEEN 200 AND 299\n  AND d.event_type IN ('invoice.paid', 'order.created')\nGROUP BY c.customer_id, c.company_name\nHAVING COUNT(DISTINCT d.event_type) = 2\nORDER BY c.customer_id ASC;"
+      }
+    ];
+
+    const STORAGE_KEY_SOLVED = "hr_sql_basic_solved_challenges_v1";
+    function loadSolved() {
+      try { return new Set(JSON.parse(localStorage.getItem(STORAGE_KEY_SOLVED) || "[]")); }
+      catch { return new Set(); }
+    }
+    function saveSolved(set) {
+      try { localStorage.setItem(STORAGE_KEY_SOLVED, JSON.stringify([...set])); } catch {}
+    }
+
+    let solvedChallenges = loadSolved();
+    let activeChallengeCode = "C01";
+    let sqlEngine = null;
+    let liveDb = null;
+
+    function loadScript(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error("Falha ao carregar " + src));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensureSqlEngine() {
+      if (sqlEngine) return sqlEngine;
+      const pill = document.getElementById("wasm-status-pill");
+      pill.textContent = "WASM: carregando sql.js...";
+      const bases = [
+        "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/",
+        "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/"
+      ];
+      let lastErr = null;
+      for (const base of bases) {
+        try {
+          if (typeof window.initSqlJs !== "function") {
+            await loadScript(base + "sql-wasm.js");
+          }
+          sqlEngine = await window.initSqlJs({ locateFile: (file) => base + file });
+          pill.className = "pill ok";
+          pill.textContent = "WASM: SQLite pronto";
+          resetLiveDb();
+          return sqlEngine;
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      pill.className = "pill";
+      pill.style.background = "var(--bad-bg)";
+      pill.style.color = "#fca5a5";
+      pill.textContent = "WASM erro: " + (lastErr ? lastErr.message : "offline");
+      throw lastErr;
+    }
+
+    function resetLiveDb() {
+      if (!sqlEngine) return;
+      if (liveDb) liveDb.close();
+      liveDb = new sqlEngine.Database();
+      liveDb.run(SCHEMA_SEED_SQL);
+      renderSchemaChips();
+    }
+
+    function renderSchemaChips() {
+      const container = document.getElementById("schema-chips");
+      if (!liveDb) {
+        container.innerHTML = '<span class="pill">Tabelas: customers, endpoints, deliveries, invoices</span>';
+        return;
+      }
+      const tables = ["customers", "endpoints", "deliveries", "invoices"];
+      container.innerHTML = tables.map((tbl) => {
+        const res = liveDb.exec(`SELECT COUNT(*) FROM ${tbl};`);
+        const cnt = res[0] ? res[0].values[0][0] : 0;
+        return `<button class="btn-sm" data-inspect="${tbl}">${tbl} (${cnt} rows)</button>`;
+      }).join("");
+      container.querySelectorAll("[data-inspect]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.getElementById("sql-editor").value = `SELECT * FROM ${btn.dataset.inspect} LIMIT 25;`;
+          runPlaygroundQuery(false);
+        });
+      });
+    }
+
+    function renderChallengesSidebar() {
+      document.getElementById("judge-score-pill").textContent = `Resolvidos: ${solvedChallenges.size}/${CHALLENGES.length}`;
+      const list = document.getElementById("challenge-list");
+      list.innerHTML = CHALLENGES.map((c) => {
+        const solved = solvedChallenges.has(c.code);
+        const cls = ["challenge-btn", c.code === activeChallengeCode ? "active" : "", solved ? "solved" : ""].filter(Boolean).join(" ");
+        return `
+          <button class="${cls}" data-code="${c.code}">
+            <div><strong>${c.code}</strong> · M0${c.module} · ${c.difficulty} ${solved ? "✓" : ""}</div>
+            <div style="color:var(--mute);font-size:0.78rem;">${escapeHtml(c.title)}</div>
+          </button>
+        `;
+      }).join("");
+      list.querySelectorAll("[data-code]").forEach((btn) => {
+        btn.addEventListener("click", () => selectChallenge(btn.dataset.code));
+      });
+    }
+
+    function selectChallenge(code) {
+      activeChallengeCode = code;
+      const c = CHALLENGES.find((item) => item.code === code) || CHALLENGES[0];
+      document.getElementById("challenge-header").innerHTML = `
+        <div class="eyebrow">${c.code} · Módulo 0${c.module} · ${c.difficulty}</div>
+        <h3>${escapeHtml(c.title)}</h3>
+        <p style="margin:6px 0 0;color:var(--ink);">${escapeHtml(c.prompt)}</p>
+      `;
+      document.getElementById("sql-editor").value = c.starter;
+      document.getElementById("sql-feedback").style.display = "none";
+      document.getElementById("sql-output").innerHTML = "";
+      renderChallengesSidebar();
+    }
+
+    function renderResultTable(resultSets) {
+      if (!resultSets || resultSets.length === 0) {
+        return '<div class="status-bar warn">Comando executado sem linhas de retorno (ex.: DDL/DML ou resultado vazio).</div>';
+      }
+      return resultSets.map((set) => {
+        const thead = set.columns.map((col) => `<th>${escapeHtml(col)}</th>`).join("");
+        const tbody = set.values.length
+          ? set.values.map((row) => `<tr>${row.map((val) => val === null ? '<td class="null-cell">NULL</td>' : `<td>${escapeHtml(val)}</td>`).join("")}</tr>`).join("")
+          : `<tr><td colspan="${set.columns.length}" class="null-cell">(0 linhas retornadas)</td></tr>`;
+        return `<div class="table-wrap"><table class="sql-res"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`;
+      }).join("");
+    }
+
+    function showSqlFeedback(msg, kind) {
+      const box = document.getElementById("sql-feedback");
+      box.className = "status-bar " + (kind || "");
+      box.textContent = msg;
+      box.style.display = "block";
+    }
+
+    async function runPlaygroundQuery(explainMode) {
+      const sql = document.getElementById("sql-editor").value.trim();
+      if (!sql) return;
+      try {
+        await ensureSqlEngine();
+        const targetSql = explainMode ? `EXPLAIN QUERY PLAN ${sql}` : sql;
+        const t0 = performance.now();
+        const res = liveDb.exec(targetSql);
+        const dt = (performance.now() - t0).toFixed(2);
+        const rowsCount = res[0] ? res[0].values.length : 0;
+        showSqlFeedback(`${explainMode ? "EXPLAIN QUERY PLAN" : "Query executada"} em ${dt} ms · ${rowsCount} linha(s).`, "");
+        document.getElementById("sql-output").innerHTML = renderResultTable(res);
+      } catch (err) {
+        showSqlFeedback("Erro SQL: " + err.message, "err");
+        document.getElementById("sql-output").innerHTML = "";
+      }
+    }
+
+    function normalizeRows(values, orderSensitive) {
+      const serialized = values.map((r) => JSON.stringify(r));
+      return orderSensitive ? serialized : serialized.sort();
+    }
+
+    async function judgeCurrentChallenge() {
+      const c = CHALLENGES.find((item) => item.code === activeChallengeCode);
+      const userSql = document.getElementById("sql-editor").value.trim();
+      if (!c || !userSql) return;
+      try {
+        const SQL = await ensureSqlEngine();
+        const userDb = new SQL.Database();
+        const expectedDb = new SQL.Database();
+        try {
+          userDb.run(SCHEMA_SEED_SQL);
+          expectedDb.run(SCHEMA_SEED_SQL);
+
+          const t0 = performance.now();
+          const userRes = userDb.exec(userSql);
+          const dt = (performance.now() - t0).toFixed(2);
+          const expRes = expectedDb.exec(c.solution);
+
+          document.getElementById("sql-output").innerHTML = renderResultTable(userRes);
+
+          if (!userRes.length) {
+            showSqlFeedback("Reprovado: a query não retornou nenhum SELECT result set.", "err");
+            return;
+          }
+          const got = userRes[userRes.length - 1];
+          const exp = expRes[0];
+
+          const colsMatch = JSON.stringify(got.columns) === JSON.stringify(exp.columns);
+          if (!colsMatch) {
+            showSqlFeedback(
+              `Reprovado (${dt} ms): colunas esperadas [${exp.columns.join(", ")}], obtidas [${got.columns.join(", ")}].`,
+              "err"
+            );
+            return;
+          }
+
+          const gotRows = normalizeRows(got.values, c.orderSensitive);
+          const expRows = normalizeRows(exp.values, c.orderSensitive);
+          const rowsMatch = JSON.stringify(gotRows) === JSON.stringify(expRows);
+
+          if (!rowsMatch) {
+            showSqlFeedback(
+              `Reprovado (${dt} ms): esperado ${exp.values.length} linha(s), obtido ${got.values.length} linha(s) (verifique filtros, NULLs ou ORDER BY).`,
+              "err"
+            );
+            return;
+          }
+
+          solvedChallenges.add(c.code);
+          saveSolved(solvedChallenges);
+          renderChallengesSidebar();
+          showSqlFeedback(`✓ APROVADO no Juiz Automático (${c.code}) em ${dt} ms · ${got.values.length} linha(s) exata(s)!`, "ok");
+        } finally {
+          userDb.close();
+          expectedDb.close();
+        }
+      } catch (err) {
+        showSqlFeedback("Erro SQL no Juiz: " + err.message, "err");
+      }
+    }
+
+    document.getElementById("run-sql-btn").addEventListener("click", () => runPlaygroundQuery(false));
+    document.getElementById("explain-sql-btn").addEventListener("click", () => runPlaygroundQuery(true));
+    document.getElementById("judge-sql-btn").addEventListener("click", () => judgeCurrentChallenge());
+    document.getElementById("show-solution-btn").addEventListener("click", () => {
+      const c = CHALLENGES.find((item) => item.code === activeChallengeCode);
+      if (c) document.getElementById("sql-editor").value = c.solution;
+    });
+    document.getElementById("reset-db-btn").addEventListener("click", async () => {
+      await ensureSqlEngine();
+      resetLiveDb();
+      showSqlFeedback("Banco CloudPulse restaurado para o seed original.", "ok");
+    });
+    document.getElementById("sql-editor").addEventListener("keydown", (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && ev.key === "Enter") {
+        ev.preventDefault();
+        runPlaygroundQuery(false);
+      }
+    });
+
+    document.querySelector('[data-tab="lab"]').addEventListener("click", () => {
+      ensureSqlEngine().catch(() => {});
+    });
+
+    selectChallenge("C01");
+    renderSchemaChips();
   </script>
 </body>
 </html>
