@@ -54,3 +54,23 @@ FROM customer_spend
 WHERE total_billed_cents > (SELECT AVG(total_billed_cents) FROM customer_spend)
 ORDER BY total_billed_cents DESC, customer_id ASC;
 ```
+
+## Fluxo de Escolha: `IN` vs. `EXISTS` vs. `CTE`
+
+```mermaid
+flowchart TD
+    S["Subquery precisa ser reutilizada ou lida em etapas?"] -->|Sim| CTE["Use WITH (CTE)"]
+    S -->|Não| N["Subquery pode retornar NULL ou verificar só existência?"]
+    N -->|Sim / Anti-Join| EX["Use EXISTS / NOT EXISTS"]
+    N -->|Lista pequena e NOT NULL garantido| IN["IN / NOT IN aceitável"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **`NOT IN` com qualquer `NULL` na subquery:** retorna **conjunto vazio** (`0` linhas), mesmo que haja centenas de IDs sem correspondência. Sempre prefira `NOT EXISTS`.
+2. **Subquery escalar retornando >1 linha:** `WHERE amount_cents = (SELECT amount_cents FROM invoices ...)` falha em tempo de execução (`subquery must return only one row`). Use `IN`, `MAX()`/`LIMIT 1` ou `EXISTS`.
+3. **Referenciar alias da própria query dentro de `WHERE`:** CTEs resolvem esse problema de forma limpa, permitindo filtrar sobre colunas agregadas no passo seguinte sem repetir subqueries.
+
+## Conexões Obsidian
+- Anterior: [[04-GROUP-BY-HAVING-e-Agregacao-Condicional]]
+- Próximo: [[06-Padroes-Classicos-de-Entrevista-SQL]]
+- Relacionados: [[03-Agregacoes-Logica-Ternaria-e-NULLs]], [[00-MAPA-HackerRank-SQL-Basic]]
