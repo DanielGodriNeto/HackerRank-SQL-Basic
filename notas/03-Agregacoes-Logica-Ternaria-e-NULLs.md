@@ -72,3 +72,12 @@ flowchart LR
 - Anterior: [[02-JOINs-Relacionamentos-e-Filtros-ON-vs-WHERE]]
 - Próximo: [[04-GROUP-BY-HAVING-e-Agregacao-Condicional]]
 - Relacionados: [[05-Subqueries-CTEs-e-EXISTS]], [[CHEATSHEET-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Clientes sem gerente de conta atribuído ou diferente de `'Clara'`:** retorne clientes onde `account_manager` não seja `'Clara'`, incluindo quem tem `NULL`.
+   - *Gabarito comentado:* `WHERE account_manager != 'Clara' OR account_manager IS NULL` (em SQLite também `WHERE account_manager IS NOT 'Clara'`).
+2. **Média real de latência vs. preenchida:** compare `AVG(latency_ms)` (ignora timeouts) com `SUM(COALESCE(latency_ms, 0)) * 1.0 / COUNT(*)`.
+   - *Gabarito comentado:* timeouts têm `latency_ms IS NULL`; tratá-los como `0 ms` distorceria o SLA para baixo.
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+No `pulsehook-api`, campos opcionais de entrega e execução (`error_message`, `completed_at`) são tratados explicitamente com `IS NULL` / `COALESCE` nos endpoints `/api/v1/analytics/*`, garantindo que agregações sobre janelas sem falhas devolvam `0` em JSON em vez de propagar `None`/`NULL` inesperado ao cliente REST.
