@@ -42,3 +42,25 @@ ORDER BY err_5xx DESC, event_type ASC;
 ```
 
 Note que `COUNT(CASE WHEN ... THEN 1 ELSE 0 END)` seria um erro clássico, porque `COUNT` conta `0` como valor não-nulo! Ao usar `COUNT`, deve-se omitir o `ELSE` (ou usar `ELSE NULL`); ao usar `SUM`, o `ELSE 0` garante retorno numérico mesmo quando o grupo tem zero ocorrências daquela condição.
+
+## Pipeline de Agrupamento e Filtro
+
+```mermaid
+flowchart LR
+    RAW["Linhas da tabela"] --> W["WHERE (filtra antes)"]
+    W --> GB["GROUP BY (forma grupos)"]
+    GB --> AGG["Calcula COUNT / SUM / AVG"]
+    AGG --> HAV["HAVING (filtra grupos)"]
+    HAV --> PROJ["SELECT + ORDER BY"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **`COUNT(CASE WHEN cond THEN 1 ELSE 0 END)`:** retorna o total de linhas da tabela em vez das que satisfazem `cond`, pois `0` não é `NULL`. Use `SUM(CASE WHEN cond THEN 1 ELSE 0 END)` ou `COUNT(CASE WHEN cond THEN 1 END)`.
+2. **Agrupar por coluna com `NULL`:** `GROUP BY` trata todos os `NULL`s como um **único grupo** (diferente de `=`, onde `NULL = NULL` é `UNKNOWN`).
+3. **Coluna no `SELECT` fora do `GROUP BY`:** o SQLite permite, mas retorna um valor arbitrário do grupo; no PostgreSQL e no SQL padrão, lança erro de compilação (`must appear in the GROUP BY clause`).
+4. **Filtro não agregado dentro do `HAVING`:** `HAVING region = 'sa-east'` até funciona se `region` estiver no `GROUP BY`, mas impede uso de índice pré-agrupamento; mova para `WHERE`.
+
+## Conexões Obsidian
+- Anterior: [[03-Agregacoes-Logica-Ternaria-e-NULLs]]
+- Próximo: [[05-Subqueries-CTEs-e-EXISTS]]
+- Relacionados: [[06-Padroes-Classicos-de-Entrevista-SQL]], [[00-MAPA-HackerRank-SQL-Basic]]
