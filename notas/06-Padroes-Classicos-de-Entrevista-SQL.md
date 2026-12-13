@@ -79,3 +79,11 @@ flowchart TD
 - Anterior: [[05-Subqueries-CTEs-e-EXISTS]]
 - Mapa Global: [[00-MAPA-HackerRank-SQL-Basic]]
 - Relacionados: [[Entrevista-Ingles-e-Projetos]], [[CHEATSHEET-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Última entrega de cada endpoint com desempate determinístico:** quando houver duas entregas no mesmo `delivered_at`, selecione a de maior `delivery_id`.
+   - *Gabarito comentado:* use `NOT EXISTS` verificando se existe outro registro `d2` do mesmo `endpoint_id` com `(d2.delivered_at > d1.delivered_at) OR (d2.delivered_at = d1.delivered_at AND d2.delivery_id > d1.delivery_id)`.
+2. **Clientes com faturas abertas mas sem nenhuma entrega `5xx`:** combine `EXISTS` (fatura com `paid_at IS NULL`) e `NOT EXISTS` (`http_status >= 500`).
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+A combinação de desempate determinístico por `(timestamp, id)` e anti-joins seguros traduz diretamente o padrão usado nos repositórios PostgreSQL do `pulsehook-api`, onde entregas pendentes de reprocessamento e paginação por cursor exigem ordenação total sem ambiguidade sob empates de timestamp.
