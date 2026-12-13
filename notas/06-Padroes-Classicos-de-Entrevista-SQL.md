@@ -1,0 +1,61 @@
+---
+title: "Módulo 06 — Padrões Clássicos de Entrevista SQL"
+module: 6
+track: HackerRank-SQL-Basic
+policy: Zero-Leak (100% autoral)
+tags: [sql, interview-patterns, anti-join, top-n, deduplication]
+---
+
+# Módulo 06 — Padrões Clássicos de Entrevista SQL
+
+## Objetivos de Aprendizagem
+- Dominar os 5 padrões recorrentes de SQL em provas e entrevistas técnicas sem depender de extensões proprietárias.
+- Resolver **Top-N por grupo**, **Anti-Join**, **Deduplicação**, **Comparação entre pares** e **Agregação com preservação de zeros**.
+- Garantir resultados determinísticos sob empates.
+
+## Os 5 Padrões Fundamentais
+
+### 1. Anti-Join (Registros sem correspondência)
+```sql
+-- Endpoints que nunca receberam nenhuma entrega
+SELECT e.endpoint_id, e.target_url
+FROM endpoints e
+LEFT JOIN deliveries d ON d.endpoint_id = e.endpoint_id
+WHERE d.delivery_id IS NULL;
+```
+Alternativa igualmente segura: `WHERE NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.endpoint_id = e.endpoint_id)`.
+
+### 2. Top-N Global com Desempate Determinístico
+```sql
+SELECT customer_id, company_name, signup_date
+FROM customers
+ORDER BY signup_date ASC, customer_id ASC
+LIMIT 3;
+```
+
+### 3. Top-1 por Grupo (Compatível com SQL Básico sem Window Functions)
+```sql
+-- Última entrega por endpoint usando subquery correlacionada / MAX
+SELECT d.*
+FROM deliveries d
+INNER JOIN (
+  SELECT endpoint_id, MAX(delivered_at) AS latest_at
+  FROM deliveries
+  GROUP BY endpoint_id
+) latest
+  ON latest.endpoint_id = d.endpoint_id
+ AND latest.latest_at = d.delivered_at;
+```
+
+### 4. Preservar Grupos Vazios (Dimensão à Esquerda)
+Quando um relatório pede contagem por cliente incluindo quem tem `0`, comece o `FROM` em `customers`, faça `LEFT JOIN` para `endpoints`/`deliveries` e use `COUNT(d.delivery_id)` — nunca `COUNT(*)`, pois a linha `NULL` gerada pelo `LEFT JOIN` seria contada como `1`.
+
+### 5. Divisão Relacional ("Clientes que usam TODOS os eventos críticos")
+```sql
+SELECT e.customer_id
+FROM endpoints e
+INNER JOIN deliveries d ON d.endpoint_id = e.endpoint_id
+WHERE d.event_type IN ('invoice.paid', 'order.created')
+GROUP BY e.customer_id
+HAVING COUNT(DISTINCT d.event_type) = 2;
+```
