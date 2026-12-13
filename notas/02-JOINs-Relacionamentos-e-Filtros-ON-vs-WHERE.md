@@ -49,3 +49,23 @@ INNER JOIN customers b
   AND a.customer_id < b.customer_id;
 ```
 Usar `a.customer_id < b.customer_id` evita tanto o pareamento de um registro consigo mesmo (`A-A`) quanto pares espelhados (`A-B` e `B-A`).
+
+## Fluxo de Decisão: `ON` vs. `WHERE` no `LEFT JOIN`
+
+```mermaid
+flowchart TD
+    Q["Filtro envolve coluna da tabela da direita?"] -->|Não| W["Colocar no WHERE normalmente"]
+    Q -->|Sim| K{"Precisa preservar linhas da esquerda sem match?"}
+    K -->|Sim| ON["Colocar no ON do LEFT JOIN"]
+    K -->|Não| INNER["Usar INNER JOIN ou filtrar no WHERE"]
+```
+
+## Pegadinhas Clássicas de Prova
+1. **Filtro na tabela direita no `WHERE`:** escrever `LEFT JOIN deliveries d ... WHERE d.http_status = 200` elimina todas as linhas com `d.http_status IS NULL`, anulando o `LEFT JOIN`.
+2. **Duplicação silenciosa em múltiplos `JOIN`s:** juntar `customers -> endpoints (1:N)` e `customers -> invoices (1:M)` na mesma query gera produto cartesiano parcial `N × M` por cliente, inflando `SUM(amount_cents)`! Agregue cada ramo em CTEs separadas antes de juntar.
+3. **`JOIN` sem condição de unicidade:** fazer `SELF JOIN` sem `a.id < b.id` produz auto-pares `(A, A)` e pares espelhados `(A, B)` + `(B, A)`.
+
+## Conexões Obsidian
+- Anterior: [[01-SELECT-WHERE-ORDER-BY-e-Filtros]]
+- Próximo: [[03-Agregacoes-Logica-Ternaria-e-NULLs]]
+- Relacionados: [[06-Padroes-Classicos-de-Entrevista-SQL]], [[00-MAPA-HackerRank-SQL-Basic]]
