@@ -69,3 +69,12 @@ flowchart TD
 - Anterior: [[01-SELECT-WHERE-ORDER-BY-e-Filtros]]
 - Próximo: [[03-Agregacoes-Logica-Ternaria-e-NULLs]]
 - Relacionados: [[06-Padroes-Classicos-de-Entrevista-SQL]], [[00-MAPA-HackerRank-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Preservar clientes inativos:** liste todas as empresas (`company_name`) e a quantidade de endpoints ativos (`is_active = 1`), exibindo `0` para empresas sem endpoints ativos.
+   - *Gabarito comentado:* coloque `e.is_active = 1` dentro do `ON` do `LEFT JOIN`, não no `WHERE`, e use `COUNT(e.endpoint_id)`.
+2. **Pares de clientes na mesma região:** encontre pares únicos `(company_a, company_b)` na região `'us-east'` sem repetir o par invertido.
+   - *Gabarito comentado:* faça `INNER JOIN` de `customers` consigo mesma com `a.region = 'us-east' AND b.region = 'us-east' AND a.customer_id < b.customer_id`.
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+Nos adapters SQLAlchemy 2.0 async do `pulsehook-api`, consultas que cruzam webhooks/tasks com registros de entrega usam `outerjoin(..., onclause=...)` mantendo filtros opcionais na cláusula `ON`, garantindo que endpoints recém-criados sem entregas ainda apareçam nos painéis de saúde sem serem descartados por um `WHERE` restritivo.
