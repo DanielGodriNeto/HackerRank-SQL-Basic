@@ -78,3 +78,19 @@ flowchart LR
 - Anterior: [[00-MAPA-HackerRank-SQL-Basic]]
 - Próximo: [[02-JOINs-Relacionamentos-e-Filtros-ON-vs-WHERE]]
 - Relacionados: [[03-Agregacoes-Logica-Ternaria-e-NULLs]], [[CHEATSHEET-SQL-Basic]]
+
+## Mini-Exercícios Autorais Comentados
+1. **Filtro combinado com ordenação determinística:** liste `delivery_id`, `event_type` e `latency_ms` das entregas com `http_status = 200` e `latency_ms > 150`, ordenadas da maior latência para a menor e desempatando pelo menor `delivery_id`, limitando a 5 linhas.
+   - *Gabarito comentado:*
+     ```sql
+     SELECT delivery_id, event_type, latency_ms
+     FROM deliveries
+     WHERE http_status = 200 AND latency_ms > 150
+     ORDER BY latency_ms DESC, delivery_id ASC
+     LIMIT 5;
+     ```
+2. **Faixa de faturas pagas:** retorne `invoice_id` e `amount_cents` das faturas pagas (`paid_at IS NOT NULL`) com valor entre `10000` e `50000` centavos inclusive.
+   - *Gabarito comentado:* `BETWEEN 10000 AND 50000` é inclusivo e evita repetir a coluna.
+
+## Ponte Prática com `pulsehook-api` (`v0.3.0`)
+No projeto **PulseHook API** (`v0.3.0` em PostgreSQL 16), a listagem de tasks substituiu `OFFSET` por **keyset pagination** `(created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC LIMIT 21`. Em um benchmark medido com **50.000 linhas** (`EXPLAIN (ANALYZE, BUFFERS)`), o uso do índice composto `ix_tasks_created_id_desc` reduziu a consulta de `6.012 ms` (`1,180` buffers) para `0.053 ms` (`5` buffers) — **113.4x mais rápido**.
