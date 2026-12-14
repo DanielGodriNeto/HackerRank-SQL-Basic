@@ -10,6 +10,8 @@
   </a>
 </p>
 
+> **Estado (2026-12-13):** concluído. Próximo passo: verificar com o usuário.
+
 > **Política Zero Leak:** este repositório **não reproduz, vaza ou parafraseia questões reais da prova**. Todo o schema **CloudPulse**, os 12 desafios práticos, a suíte de testes, o benchmark de 60.000 linhas e as 18 questões do simulado são **100% autorais** sobre o syllabus público oficial.
 
 ---
